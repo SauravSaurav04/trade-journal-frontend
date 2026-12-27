@@ -134,6 +134,12 @@
   border-color: rgba(234, 84, 85, 0.42);
 }
 
+.auth-notice--success {
+  color: var(--color-positive-text);
+  background: rgba(40, 199, 111, 0.14);
+  border-color: var(--color-positive-border);
+}
+
 /* --------------------------------------------------------------------------
    Form Layout & Inputs
    -------------------------------------------------------------------------- */

@@ -1,6 +1,12 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { authService } from '../../services/authService.ts'
-import type { AuthNotice, LoginFieldErrors, LoginFormValues } from '../../types/auth.ts'
+import { authSession } from '../../services/authSession.ts'
+import type {
+  AuthNotice,
+  AuthResponse,
+  LoginFieldErrors,
+  LoginFormValues,
+} from '../../types/auth.ts'
 import { hasValidationErrors, validateLoginForm } from '../../utils/authValidation.ts'
 import { AuthInput } from './AuthInput.tsx'
 import { AuthModalShell } from './AuthModalShell.tsx'
@@ -9,6 +15,8 @@ import { PasswordInput } from './PasswordInput.tsx'
 export interface LoginModalProps {
   onClose: () => void
   onSwitchToSignup: () => void
+  initialNotice?: AuthNotice | null
+  onLoginSuccess?: (auth: AuthResponse) => void
 }
 
 const MAIL_ICON = (
@@ -27,7 +35,13 @@ const MAIL_ICON = (
   </svg>
 )
 
-export const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignup }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({
+  onClose,
+  onSwitchToSignup,
+  initialNotice,
+  onLoginSuccess,
+}) => {
+  const isSubmittingRef = useRef(false)
   const [values, setValues] = useState<LoginFormValues>({
     email: '',
     password: '',
@@ -36,20 +50,34 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignu
   const [errors, setErrors] = useState<LoginFieldErrors>({})
   const [hasSubmitted, setHasSubmitted] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [notice, setNotice] = useState<AuthNotice | null>(null)
+  const [notice, setNotice] = useState<AuthNotice | null>(initialNotice ?? null)
 
   const updateField = <K extends keyof LoginFormValues>(field: K, value: LoginFormValues[K]) => {
     const nextValues = { ...values, [field]: value }
     setValues(nextValues)
     setNotice(null)
 
-    if (hasSubmitted) {
-      setErrors(validateLoginForm(nextValues))
+    if (hasSubmitted && (field === 'email' || field === 'password')) {
+      const errorField: keyof LoginFieldErrors = field
+      const clientErrors = validateLoginForm(nextValues)
+      setErrors((prev) => {
+        const nextErrors = { ...prev }
+        if (clientErrors[errorField]) {
+          nextErrors[errorField] = clientErrors[errorField]
+        } else {
+          delete nextErrors[errorField]
+        }
+        return nextErrors
+      })
     }
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isSubmittingRef.current) {
+      return
+    }
+
     setHasSubmitted(true)
     setNotice(null)
 
@@ -60,18 +88,37 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignu
       return
     }
 
+    isSubmittingRef.current = true
     setIsSubmitting(true)
     try {
       const result = await authService.login(values)
-      if (!result.ok) {
+      if (!result.ok || !result.data) {
+        if (result.fieldErrors) {
+          setErrors((prev) => ({ ...prev, ...result.fieldErrors }))
+        }
         setNotice({
-          tone: 'info',
+          tone: result.code === 'NOT_CONFIGURED' ? 'info' : 'warning',
           message:
             result.message ??
             'Authentication service is currently unavailable. Please try again later.',
         })
+        return
+      }
+
+      authSession.setSession(result.data)
+      setValues((prev) => ({ ...prev, password: '' }))
+      setNotice({
+        tone: 'success',
+        message: result.message ?? 'Signed in successfully.',
+      })
+
+      if (onLoginSuccess) {
+        onLoginSuccess(result.data)
+      } else {
+        onClose()
       }
     } finally {
+      isSubmittingRef.current = false
       setIsSubmitting(false)
     }
   }
