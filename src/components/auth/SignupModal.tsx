@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react'
+import React, { useId, useRef, useState } from 'react'
 import { authService } from '../../services/authService.ts'
 import type { AuthNotice, SignupFieldErrors, SignupFormValues } from '../../types/auth.ts'
 import { hasValidationErrors, validateSignupForm } from '../../utils/authValidation.ts'
@@ -9,6 +9,7 @@ import { PasswordInput } from './PasswordInput.tsx'
 export interface SignupModalProps {
   onClose: () => void
   onSwitchToLogin: () => void
+  onSignupSuccess?: (message: string) => void
 }
 
 const USER_ICON = (
@@ -43,8 +44,13 @@ const MAIL_ICON = (
   </svg>
 )
 
-export const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin }) => {
+export const SignupModal: React.FC<SignupModalProps> = ({
+  onClose,
+  onSwitchToLogin,
+  onSignupSuccess,
+}) => {
   const termsErrorId = useId()
+  const isSubmittingRef = useRef(false)
   const [values, setValues] = useState<SignupFormValues>({
     firstName: '',
     lastName: '',
@@ -63,12 +69,25 @@ export const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLog
     setNotice(null)
 
     if (hasSubmitted) {
-      setErrors(validateSignupForm(nextValues))
+      const clientErrors = validateSignupForm(nextValues)
+      setErrors((prev) => {
+        const nextErrors = { ...prev }
+        if (clientErrors[field]) {
+          nextErrors[field] = clientErrors[field]
+        } else {
+          delete nextErrors[field]
+        }
+        return nextErrors
+      })
     }
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isSubmittingRef.current) {
+      return
+    }
+
     setHasSubmitted(true)
     setNotice(null)
 
@@ -79,18 +98,37 @@ export const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLog
       return
     }
 
+    isSubmittingRef.current = true
     setIsSubmitting(true)
     try {
       const result = await authService.signup(values)
       if (!result.ok) {
+        if (result.fieldErrors) {
+          setErrors((prev) => ({ ...prev, ...result.fieldErrors }))
+        }
         setNotice({
-          tone: 'info',
+          tone: result.code === 'NOT_CONFIGURED' ? 'info' : 'warning',
           message:
             result.message ??
             'Account creation service is currently unavailable. Please try again later.',
         })
+        return
+      }
+
+      const successMessage =
+        result.message ?? 'Account created successfully. Please log in to continue.'
+      setNotice({
+        tone: 'success',
+        message: successMessage,
+      })
+
+      if (onSignupSuccess) {
+        onSignupSuccess(successMessage)
+      } else {
+        onSwitchToLogin()
       }
     } finally {
+      isSubmittingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -244,7 +282,7 @@ export const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLog
           className="auth-submit-btn"
           disabled={isSubmitting}
         >
-          <span>{isSubmitting ? 'Checking...' : 'Create Account'}</span>
+          <span>{isSubmitting ? 'Creating Account...' : 'Create Account'}</span>
           <svg
             className="auth-submit-btn__arrow"
             viewBox="0 0 24 24"
