@@ -8,6 +8,14 @@ import type {
   SignupFormValues,
   UserResponse,
 } from '../types/auth.ts'
+import {
+  getRawApiBaseUrl,
+  isApiErrorResponse,
+  isRecord,
+  normalizeBaseUrl,
+  parseJsonBody,
+  sanitizeUserMessage,
+} from './apiClient.ts'
 
 const REGISTER_ENDPOINT = '/api/v1/auth/register'
 const LOGIN_ENDPOINT = '/api/v1/auth/login'
@@ -23,8 +31,6 @@ const SIGNUP_FIELD_NAMES = new Set<keyof SignupFormValues>([
   'acceptedTerms',
 ])
 
-const MAX_SAFE_ERROR_MESSAGE_LENGTH = 300
-
 const SIGNUP_SUCCESS_MESSAGE = 'Account created successfully. Please log in to continue.'
 const LOGIN_SUCCESS_MESSAGE = 'Signed in successfully.'
 
@@ -38,36 +44,6 @@ const LOGIN_SUCCESS_MESSAGE = 'Signed in successfully.'
 export interface AuthApiConfig {
   baseUrl?: string
   googleClientId?: string
-}
-
-function getRawApiBaseUrl(): string | undefined {
-  const value = import.meta.env?.VITE_API_BASE_URL
-  return typeof value === 'string' ? value : undefined
-}
-
-function normalizeBaseUrl(rawUrl: string | undefined): string | undefined {
-  if (!rawUrl) {
-    return undefined
-  }
-
-  const trimmed = rawUrl.trim()
-  if (!trimmed) {
-    return undefined
-  }
-
-  try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return undefined
-    }
-    return trimmed.replace(/\/+$/, '')
-  } catch {
-    return undefined
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function isUserResponse(value: unknown): value is UserResponse {
@@ -97,28 +73,6 @@ function isAuthResponse(value: unknown): value is AuthResponse {
     value.expiresIn > 0 &&
     isUserResponse(value.user)
   )
-}
-
-function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
-  return isRecord(value)
-}
-
-function sanitizeUserMessage(message: unknown, fallback: string): string {
-  if (typeof message !== 'string') {
-    return fallback
-  }
-
-  const trimmed = message.trim()
-  if (
-    !trimmed ||
-    trimmed.length > MAX_SAFE_ERROR_MESSAGE_LENGTH ||
-    trimmed.includes('\n\tat ') ||
-    /(?:java\.|org\.springframework\.|Exception:|Error:)/.test(trimmed)
-  ) {
-    return fallback
-  }
-
-  return trimmed
 }
 
 function mapLoginFieldErrors(apiError: ApiErrorResponse | null): LoginFieldErrors | undefined {
@@ -187,19 +141,6 @@ function mapSignupFieldErrors(apiError: ApiErrorResponse | null): SignupFieldErr
   }
 
   return Object.keys(mapped).length > 0 ? mapped : undefined
-}
-
-async function parseJsonBody(response: Response): Promise<unknown> {
-  const text = await response.text()
-  if (!text.trim()) {
-    return null
-  }
-
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
 }
 
 export function getAuthApiConfig(): AuthApiConfig {

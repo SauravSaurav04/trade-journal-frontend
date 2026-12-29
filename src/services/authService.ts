@@ -7,6 +7,7 @@ import type {
   SignupFormValues,
   UserResponse,
 } from '../types/auth.ts'
+import { setApiRefreshHandler } from './apiClient.ts'
 import {
   forgotPasswordRequest,
   googleAuthRequest,
@@ -121,3 +122,5 @@ export const authService = {
     return forgotPasswordRequest()
   },
 }
+
+setApiRefreshHandler(() => authService.restoreSession())
