@@ -46,9 +46,12 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
     onApplyCustomRange(draftFrom, draftTo)
   }
 
+  const selectedOptionLabel =
+    DASHBOARD_DATE_RANGE_OPTIONS.find((option) => option.value === dateRange)?.label ?? ''
+
   return (
     <div className="dash-date-control">
-      <div className="dash-control">
+      <div className="dash-control dash-control--date">
         <div className="dash-control__label-row">
           <label htmlFor={selectId} className="dash-control__label">
             Date Range
@@ -59,6 +62,9 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
         </div>
 
         <div className="dash-select-wrap">
+          <span className="dash-select__sizer" aria-hidden="true">
+            {selectedOptionLabel}
+          </span>
           <select
             id={selectId}
             className="dash-select"
@@ -73,7 +79,7 @@ export const DateRangeSelector: React.FC<DateRangeSelectorProps> = ({
             ))}
           </select>
           <span className="dash-select__chevron" aria-hidden="true">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
               <path d="M5.5 7.5L10 12l4.5-4.5" />
             </svg>
           </span>

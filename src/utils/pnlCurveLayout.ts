@@ -23,12 +23,12 @@ const SHORT_MONTHS = [
 ] as const
 
 export const CHART_VIEWBOX_WIDTH = 760
-export const CHART_VIEWBOX_HEIGHT = 280
+export const CHART_VIEWBOX_HEIGHT = 210
 export const CHART_PADDING = {
-  top: 22,
-  right: 24,
-  bottom: 40,
-  left: 84,
+  top: 18,
+  right: 20,
+  bottom: 32,
+  left: 78,
 } as const
 
 export const CHART_PLOT_WIDTH =

@@ -24,7 +24,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
     dashboard.accountsStatus === 'loading' ||
     (dashboard.accountsStatus === 'success' && dashboard.selectedAccountId !== null)
 
-  const resolvedPeriod = dashboard.summary.data?.period ?? null
   const activeCurrency = dashboard.selectedAccount?.currency ?? dashboard.summary.data?.currency ?? null
 
   return (
@@ -102,27 +101,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
 
           {showReservedLayout && (
             <>
-              <div className="dash-meta-bar" aria-live="polite">
-                {activeCurrency && (
-                  <span className="dash-meta-bar__item">
-                    Currency: <strong>{activeCurrency}</strong>
-                  </span>
-                )}
-                {resolvedPeriod && (
-                  <span className="dash-meta-bar__item">
-                    Period: <strong>{resolvedPeriod.dateRange}</strong> ({resolvedPeriod.timezone})
-                    {resolvedPeriod.from && resolvedPeriod.to
-                      ? ` · ${resolvedPeriod.from} to ${resolvedPeriod.to}`
-                      : ''}
-                  </span>
-                )}
-                {dashboard.emptyStates.noTradesInPeriod && (
-                  <span className="dash-meta-bar__note">
-                    No closed trades recorded for the selected period.
-                  </span>
-                )}
-              </div>
-
               <DashboardKpiCards
                 summary={dashboard.summary}
                 currency={activeCurrency}

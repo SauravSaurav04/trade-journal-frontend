@@ -91,7 +91,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   return (
     <header className="dash-header">
-      <div className="dash-header__top">
+      <div className="dash-header__bar">
         <div className="dash-header__intro">
           <button
             type="button"
@@ -104,12 +104,31 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             </svg>
           </button>
 
-          <div>
+          <div className="dash-header__heading">
             <h1 className="dash-header__title">{getWelcomeHeading(user)}</h1>
             {formattedCurrentDate && (
               <p className="dash-header__date">{formattedCurrentDate}</p>
             )}
           </div>
+        </div>
+
+        <div className="dash-header__controls">
+          <AccountSelector
+            accounts={accounts}
+            selectedAccountId={selectedAccountId}
+            status={accountsStatus}
+            onSelectAccount={onSelectAccount}
+          />
+
+          <DateRangeSelector
+            dateRange={dateRange}
+            timezone={timezone}
+            appliedCustomRange={appliedCustomRange}
+            customDateError={customDateError}
+            disabled={controlsDisabled}
+            onDateRangeChange={onDateRangeChange}
+            onApplyCustomRange={onApplyCustomRange}
+          />
         </div>
 
         <div className="dash-profile" aria-label="Authenticated user profile">
@@ -123,25 +142,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             {initials}
           </div>
         </div>
-      </div>
-
-      <div className="dash-header__controls">
-        <AccountSelector
-          accounts={accounts}
-          selectedAccountId={selectedAccountId}
-          status={accountsStatus}
-          onSelectAccount={onSelectAccount}
-        />
-
-        <DateRangeSelector
-          dateRange={dateRange}
-          timezone={timezone}
-          appliedCustomRange={appliedCustomRange}
-          customDateError={customDateError}
-          disabled={controlsDisabled}
-          onDateRangeChange={onDateRangeChange}
-          onApplyCustomRange={onApplyCustomRange}
-        />
       </div>
     </header>
   )

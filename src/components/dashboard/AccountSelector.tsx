@@ -20,6 +20,29 @@ function formatAccountOptionLabel(account: TradingAccount): string {
   return `${account.name} (${details.join(' · ')})${suffix}`
 }
 
+function getSelectedAccountLabel(
+  accounts: readonly TradingAccount[],
+  selectedAccount: TradingAccount | null,
+  status: ResourceStatus,
+): string {
+  if (status === 'loading') {
+    return 'Loading accounts...'
+  }
+  if (status === 'error') {
+    return 'Accounts unavailable'
+  }
+  if (status === 'success' && accounts.length === 0) {
+    return 'No accounts found'
+  }
+  if (selectedAccount) {
+    return formatAccountOptionLabel(selectedAccount)
+  }
+  if (accounts.length > 0) {
+    return formatAccountOptionLabel(accounts[0])
+  }
+  return ''
+}
+
 export const AccountSelector: React.FC<AccountSelectorProps> = ({
   accounts,
   selectedAccountId,
@@ -31,6 +54,7 @@ export const AccountSelector: React.FC<AccountSelectorProps> = ({
   const selectedAccount = selectedAccountId
     ? accounts.find((account) => account.id === selectedAccountId) ?? null
     : null
+  const selectedLabel = getSelectedAccountLabel(accounts, selectedAccount, status)
 
   return (
     <div className="dash-control dash-control--account">
@@ -44,10 +68,14 @@ export const AccountSelector: React.FC<AccountSelectorProps> = ({
       </div>
 
       <div className="dash-select-wrap">
+        <span className="dash-select__sizer" aria-hidden="true">
+          {selectedLabel || '\u00A0'}
+        </span>
         <select
           id={selectId}
           className="dash-select"
           value={selectedAccountId ?? ''}
+          title={selectedLabel || undefined}
           disabled={isDisabled}
           onChange={(event) => {
             if (event.target.value) {
@@ -67,7 +95,7 @@ export const AccountSelector: React.FC<AccountSelectorProps> = ({
           ))}
         </select>
         <span className="dash-select__chevron" aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="16" height="16">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="14" height="14">
             <path d="M5.5 7.5L10 12l4.5-4.5" />
           </svg>
         </span>
