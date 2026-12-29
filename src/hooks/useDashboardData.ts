@@ -66,12 +66,14 @@ export function useDashboardData() {
       dedupeErrorMessages([
         state.summary.error,
         state.pnlCurve.error,
+        state.tradePnlCurve.error,
         state.tradeOutcomes.error,
         state.recentTrades.error,
       ]),
     [
       state.summary.error,
       state.pnlCurve.error,
+      state.tradePnlCurve.error,
       state.tradeOutcomes.error,
       state.recentTrades.error,
     ],

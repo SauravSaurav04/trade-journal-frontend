@@ -107,6 +107,20 @@ function makeOutcomes(accountId, overrides = {}) {
   }
 }
 
+function makeTradePnlCurve(accountId, currency = 'USD') {
+  return {
+    accountId,
+    currency,
+    period: {
+      dateRange: 'THIS_MONTH',
+      timezone: 'UTC',
+      from: '2026-12-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    },
+    trades: [],
+  }
+}
+
 function makeSummary(accountId, currency = 'USD') {
   return {
     accountId,
@@ -451,6 +465,10 @@ describe('Trade Outcomes orchestrator integration', () => {
           }),
           getSummary: async (params) => ({ ok: true, data: makeSummary(params.accountId) }),
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => {
             if (params.accountId === ACCOUNT_USD_ID) {
               return { ok: true, data: makeOutcomes(ACCOUNT_USD_ID, { currency: 'USD' }) }
@@ -539,6 +557,10 @@ describe('Trade Outcomes orchestrator integration', () => {
           }),
           getSummary: async (params) => ({ ok: true, data: makeSummary(params.accountId) }),
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => {
             attempt += 1
             if (params.dateRange === 'TODAY') {

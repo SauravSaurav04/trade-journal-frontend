@@ -128,6 +128,15 @@ function makeCurve(accountId, points = []) {
   }
 }
 
+function makeTradePnlCurve(accountId, trades = []) {
+  return {
+    accountId,
+    currency: 'USD',
+    period: { dateRange: 'TODAY', timezone: 'UTC', from: '2026-12-29', to: '2026-12-29' },
+    trades,
+  }
+}
+
 function makeOutcomes(accountId, overrides = {}) {
   return {
     accountId,
@@ -295,6 +304,10 @@ describe('dashboard account selection and orchestration', () => {
           dashboardCalls += 1
           return { ok: true, status: 200, data: makeCurve(ACTIVE_ID_1) }
         },
+        getTradePnlCurve: async () => {
+          dashboardCalls += 1
+          return { ok: true, status: 200, data: makeTradePnlCurve(ACTIVE_ID_1) }
+        },
         getTradeOutcomes: async () => {
           dashboardCalls += 1
           return { ok: true, status: 200, data: makeOutcomes(ACTIVE_ID_1) }
@@ -328,6 +341,10 @@ describe('dashboard account selection and orchestration', () => {
         getPnlCurve: async () => {
           dashboardCalls += 1
           return { ok: true, status: 200, data: makeCurve(ACTIVE_ID_1) }
+        },
+        getTradePnlCurve: async () => {
+          dashboardCalls += 1
+          return { ok: true, status: 200, data: makeTradePnlCurve(ACTIVE_ID_1) }
         },
         getTradeOutcomes: async () => {
           dashboardCalls += 1
@@ -369,6 +386,10 @@ describe('dashboard account selection and orchestration', () => {
           log.push({ type: 'pnlCurve', params })
           return { ok: true, status: 200, data: makeCurve(params.accountId) }
         },
+        getTradePnlCurve: async (params) => {
+          log.push({ type: 'tradePnlCurve', params })
+          return { ok: true, status: 200, data: makeTradePnlCurve(params.accountId) }
+        },
         getTradeOutcomes: async (params) => {
           log.push({ type: 'tradeOutcomes', params })
           return { ok: true, status: 200, data: makeOutcomes(params.accountId) }
@@ -382,23 +403,23 @@ describe('dashboard account selection and orchestration', () => {
       await instance.loadAccounts()
       assert.equal(instance.getState().selectedAccountId, ACTIVE_ID_1)
       assert.equal(log[0].type, 'accounts')
-      assert.equal(log.length, 5)
+      assert.equal(log.length, 6)
       assert.deepEqual(
         log.slice(1).map((e) => e.params?.dateRange ?? 'NO_DATE'),
-        ['TODAY', 'TODAY', 'TODAY', 'NO_DATE'],
+        ['TODAY', 'TODAY', 'TODAY', 'TODAY', 'NO_DATE'],
       )
       assert.deepEqual(
-        log.slice(1, 4).map((e) => e.params?.timezone),
-        ['UTC', 'UTC', 'UTC'],
+        log.slice(1, 5).map((e) => e.params?.timezone),
+        ['UTC', 'UTC', 'UTC', 'UTC'],
       )
 
-      // Date range change reloads summary, pnlCurve, tradeOutcomes ONLY
+      // Date range change reloads summary, pnlCurve, tradePnlCurve, tradeOutcomes ONLY
       log.length = 0
       instance.setDateRange('LAST_30_DAYS')
       await flushMicrotasks()
       assert.deepEqual(
         log.map((e) => e.type).sort(),
-        ['pnlCurve', 'summary', 'tradeOutcomes'],
+        ['pnlCurve', 'summary', 'tradeOutcomes', 'tradePnlCurve'],
       )
       assert.ok(log.every((e) => e.params.dateRange === 'LAST_30_DAYS'))
 
@@ -414,12 +435,12 @@ describe('dashboard account selection and orchestration', () => {
       assert.ok(instance.getState().customDateError)
       assert.equal(log.length, 0)
 
-      // Valid custom dates call only 3 period endpoints
+      // Valid custom dates call only 4 period endpoints
       assert.equal(instance.applyCustomDateRange('2026-12-01', '2026-12-20'), true)
       await flushMicrotasks()
       assert.deepEqual(
         log.map((e) => e.type).sort(),
-        ['pnlCurve', 'summary', 'tradeOutcomes'],
+        ['pnlCurve', 'summary', 'tradeOutcomes', 'tradePnlCurve'],
       )
       assert.ok(
         log.every(
@@ -430,13 +451,13 @@ describe('dashboard account selection and orchestration', () => {
         ),
       )
 
-      // Timezone change reloads only 3 period endpoints
+      // Timezone change reloads only 4 period endpoints
       log.length = 0
       instance.setTimezone('Asia/Kolkata')
       await flushMicrotasks()
       assert.deepEqual(
         log.map((e) => e.type).sort(),
-        ['pnlCurve', 'summary', 'tradeOutcomes'],
+        ['pnlCurve', 'summary', 'tradeOutcomes', 'tradePnlCurve'],
       )
       assert.ok(log.every((e) => e.params.timezone === 'Asia/Kolkata'))
 
@@ -447,14 +468,14 @@ describe('dashboard account selection and orchestration', () => {
       assert.equal(log.length, 0)
       assert.equal(instance.getState().selectedAccountId, ACTIVE_ID_1)
 
-      // Switching to archived account is allowed and reloads all 4 resources
+      // Switching to archived account is allowed and reloads all 5 dashboard resources
       log.length = 0
       instance.selectAccount(ARCHIVED_ID)
       await flushMicrotasks()
       assert.equal(instance.getState().selectedAccountId, ARCHIVED_ID)
       assert.deepEqual(
         log.map((e) => e.type).sort(),
-        ['pnlCurve', 'recentTrades', 'summary', 'tradeOutcomes'],
+        ['pnlCurve', 'recentTrades', 'summary', 'tradeOutcomes', 'tradePnlCurve'],
       )
       assert.equal(log.find((e) => e.type === 'recentTrades').accountId, ARCHIVED_ID)
     } finally {
@@ -485,6 +506,11 @@ describe('dashboard account selection and orchestration', () => {
           ok: true,
           status: 200,
           data: makeCurve(params.accountId),
+        }),
+        getTradePnlCurve: async (params) => ({
+          ok: true,
+          status: 200,
+          data: makeTradePnlCurve(params.accountId),
         }),
         getTradeOutcomes: async (params) => ({
           ok: true,
@@ -561,6 +587,9 @@ describe('dashboard account selection and orchestration', () => {
       if (parsed.pathname === '/api/v1/dashboard/pnl-curve') {
         return createJsonResponse(200, makeCurve(ARCHIVED_ID, []))
       }
+      if (parsed.pathname === '/api/v1/dashboard/trade-pnl-curve') {
+        return createJsonResponse(200, makeTradePnlCurve(ARCHIVED_ID, []))
+      }
       if (parsed.pathname === '/api/v1/dashboard/trade-outcomes') {
         return createJsonResponse(
           200,
@@ -609,6 +638,7 @@ describe('dashboard account selection and orchestration', () => {
       assert.equal(empty.onlyArchivedAccounts, true)
       assert.equal(empty.noTradesInPeriod, true)
       assert.equal(empty.emptyPnlPoints, true)
+      assert.equal(empty.emptyTradePnlCurve, true)
       assert.equal(empty.emptyRecentTrades, true)
       assert.equal(empty.hasNullKpis, true)
 

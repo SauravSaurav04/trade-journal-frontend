@@ -218,6 +218,20 @@ function makeCurve(accountId, currency = 'USD') {
   }
 }
 
+function makeTradePnlCurve(accountId, currency = 'USD') {
+  return {
+    accountId,
+    currency,
+    period: {
+      dateRange: 'THIS_MONTH',
+      timezone: 'UTC',
+      from: '2026-12-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    },
+    trades: [],
+  }
+}
+
 function makeOutcomes(accountId, currency = 'USD') {
   return {
     accountId,
@@ -509,6 +523,10 @@ describe('Recent Trades orchestrator integration & regression checks', () => {
           }),
           getSummary: async (params) => ({ ok: true, data: makeSummary(params.accountId) }),
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => {
             recentTradesCalls += 1

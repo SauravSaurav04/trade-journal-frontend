@@ -131,6 +131,20 @@ function makeCurve(accountId, currency = 'USD') {
   }
 }
 
+function makeTradePnlCurve(accountId, currency = 'USD') {
+  return {
+    accountId,
+    currency,
+    period: {
+      dateRange: 'THIS_MONTH',
+      timezone: 'UTC',
+      from: '2026-12-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    },
+    trades: [],
+  }
+}
+
 function makeOutcomes(accountId, currency = 'USD') {
   return {
     accountId,
@@ -503,6 +517,10 @@ describe('Performance Summary orchestrator integration', () => {
             return eurDeferred.promise
           },
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },
@@ -586,6 +604,10 @@ describe('Performance Summary orchestrator integration', () => {
             return rangeDeferred.promise
           },
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },
@@ -663,6 +685,10 @@ describe('Performance Summary orchestrator integration', () => {
             return { ok: true, data: makeSummary(ACCOUNT_USD_ID) }
           },
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },

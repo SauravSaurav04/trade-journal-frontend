@@ -123,6 +123,20 @@ function makeCurve(accountId, points = SAMPLE_POINTS, overrides = {}) {
   }
 }
 
+function makeTradePnlCurve(accountId, trades = [], currency = 'USD') {
+  return {
+    accountId,
+    currency,
+    period: {
+      dateRange: 'THIS_MONTH',
+      timezone: 'UTC',
+      from: '2026-12-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    },
+    trades,
+  }
+}
+
 function makeSummary(accountId, currency = 'USD') {
   return {
     accountId,
@@ -554,6 +568,10 @@ describe('P&L curve orchestrator integration', () => {
             }
             return eurDeferred.promise
           },
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({
             ok: true,
             data: makeOutcomes(params.accountId),
@@ -648,6 +666,10 @@ describe('P&L curve orchestrator integration', () => {
             }
             return nextRangeDeferred.promise
           },
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },
@@ -720,6 +742,10 @@ describe('P&L curve orchestrator integration', () => {
             }
             return { ok: true, data: makeCurve(ACCOUNT_USD_ID, SAMPLE_POINTS) }
           },
+          getTradePnlCurve: async () => ({
+            ok: true,
+            data: makeTradePnlCurve(ACCOUNT_USD_ID),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },

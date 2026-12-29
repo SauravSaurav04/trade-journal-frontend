@@ -6,6 +6,7 @@ import { PerformanceSummaryCard } from '../components/dashboard/PerformanceSumma
 import { PnlCurveCard } from '../components/dashboard/PnlCurveCard.tsx'
 import { RecentTradesCard } from '../components/dashboard/RecentTradesCard.tsx'
 import { TradeOutcomesCard } from '../components/dashboard/TradeOutcomesCard.tsx'
+import { TradePnlCurveCard } from '../components/dashboard/TradePnlCurveCard.tsx'
 import { useDashboardData } from '../hooks/useDashboardData.ts'
 import type { UserResponse } from '../types/auth.ts'
 
@@ -15,6 +16,7 @@ export interface DashboardPageProps {
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [curveView, setCurveView] = useState<'trade' | 'daily'>('trade')
   const dashboard = useDashboardData()
 
   const awaitingCustomDates =
@@ -25,6 +27,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
     (dashboard.accountsStatus === 'success' && dashboard.selectedAccountId !== null)
 
   const activeCurrency = dashboard.selectedAccount?.currency ?? dashboard.summary.data?.currency ?? null
+
+  const curveToggle = (
+    <div className="dash-curve-toggle" role="group" aria-label="P&L curve mode">
+      <button
+        type="button"
+        className={`dash-curve-toggle__btn${curveView === 'trade' ? ' dash-curve-toggle__btn--active' : ''}`}
+        aria-pressed={curveView === 'trade'}
+        onClick={() => setCurveView('trade')}
+      >
+        By Trade
+      </button>
+      <button
+        type="button"
+        className={`dash-curve-toggle__btn${curveView === 'daily' ? ' dash-curve-toggle__btn--active' : ''}`}
+        aria-pressed={curveView === 'daily'}
+        onClick={() => setCurveView('daily')}
+      >
+        Daily
+      </button>
+    </div>
+  )
 
   return (
     <div className="dash-shell">
@@ -108,14 +131,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
                 awaitingCustomDates={awaitingCustomDates}
               />
 
-              {/* Reserved P&L Curve and Performance Summary sections (Phases 3.5 & 3.6) */}
+              {/* P&L Curve (By Trade default / Daily toggle) and Performance Summary */}
               <section className="dash-row dash-row--primary">
-                <PnlCurveCard
-                  pnlCurve={dashboard.pnlCurve}
-                  currency={activeCurrency}
-                  selectedAccountId={dashboard.selectedAccountId}
-                  awaitingCustomDates={awaitingCustomDates}
-                />
+                {curveView === 'trade' ? (
+                  <TradePnlCurveCard
+                    tradePnlCurve={dashboard.tradePnlCurve}
+                    currency={activeCurrency}
+                    selectedAccountId={dashboard.selectedAccountId}
+                    awaitingCustomDates={awaitingCustomDates}
+                    headerAction={curveToggle}
+                  />
+                ) : (
+                  <PnlCurveCard
+                    pnlCurve={dashboard.pnlCurve}
+                    currency={activeCurrency}
+                    selectedAccountId={dashboard.selectedAccountId}
+                    awaitingCustomDates={awaitingCustomDates}
+                    headerAction={curveToggle}
+                  />
+                )}
 
                 <PerformanceSummaryCard
                   summary={dashboard.summary}

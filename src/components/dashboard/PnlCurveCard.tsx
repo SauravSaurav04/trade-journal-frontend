@@ -16,6 +16,7 @@ export interface PnlCurveCardProps {
   selectedAccountId?: string | null
   awaitingCustomDates: boolean
   defaultActiveIndex?: number | null
+  headerAction?: React.ReactNode
 }
 
 type CurveCardStatus = 'loading' | 'ready' | 'empty' | 'error' | 'idle'
@@ -82,6 +83,7 @@ export const PnlCurveCard: React.FC<PnlCurveCardProps> = ({
   selectedAccountId,
   awaitingCustomDates,
   defaultActiveIndex = null,
+  headerAction,
 }) => {
   const gradientId = useId()
   const titleId = useId()
@@ -130,14 +132,17 @@ export const PnlCurveCard: React.FC<PnlCurveCardProps> = ({
       aria-busy={isLoading}
     >
       <div className="dash-pnl-card__header">
-        <h2 id={titleId} className="dash-pnl-card__title">
-          P&amp;L Curve
-        </h2>
-        {effectiveStatus === 'ready' && geometry && (
-          <span className="dash-pnl-card__meta">
-            {geometry.points.length === 1 ? '1 trading day' : `${geometry.points.length} trading days`}
-          </span>
-        )}
+        <div className="dash-pnl-card__title-group">
+          <h2 id={titleId} className="dash-pnl-card__title">
+            P&amp;L Curve
+          </h2>
+          {effectiveStatus === 'ready' && geometry && (
+            <span className="dash-pnl-card__meta">
+              {geometry.points.length === 1 ? '1 trading day' : `${geometry.points.length} trading days`}
+            </span>
+          )}
+        </div>
+        {headerAction}
       </div>
 
       {isLoading && (

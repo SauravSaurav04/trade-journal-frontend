@@ -6,6 +6,7 @@ import type {
   PnlCurveResponse,
   RecentTradesResponse,
   TradeOutcomesResponse,
+  TradePnlCurveResponse,
   TradingAccount,
   TradingAccountListResponse,
 } from '../types/dashboard.ts'
@@ -59,6 +60,7 @@ export interface DashboardOrchestratorState {
   customDateError: string | null
   summary: ResourceState<DashboardSummaryResponse>
   pnlCurve: ResourceState<PnlCurveResponse>
+  tradePnlCurve: ResourceState<TradePnlCurveResponse>
   tradeOutcomes: ResourceState<TradeOutcomesResponse>
   recentTrades: ResourceState<RecentTradesResponse>
 }
@@ -68,6 +70,7 @@ export interface DashboardEmptyStates {
   onlyArchivedAccounts: boolean
   noTradesInPeriod: boolean
   emptyPnlPoints: boolean
+  emptyTradePnlCurve: boolean
   emptyRecentTrades: boolean
   hasNullKpis: boolean
 }
@@ -84,6 +87,10 @@ export interface DashboardApiDependencies {
     params: DashboardQueryParams,
     options?: ApiRequestOptions,
   ) => Promise<ApiResult<PnlCurveResponse>>
+  getTradePnlCurve: (
+    params: DashboardQueryParams,
+    options?: ApiRequestOptions,
+  ) => Promise<ApiResult<TradePnlCurveResponse>>
   getTradeOutcomes: (
     params: DashboardQueryParams,
     options?: ApiRequestOptions,
@@ -98,6 +105,7 @@ const DEFAULT_DEPENDENCIES: DashboardApiDependencies = {
   getTradingAccounts: tradingAccountApi.getTradingAccounts,
   getSummary: dashboardApi.getSummary,
   getPnlCurve: dashboardApi.getPnlCurve,
+  getTradePnlCurve: dashboardApi.getTradePnlCurve,
   getTradeOutcomes: dashboardApi.getTradeOutcomes,
   getRecentTrades: dashboardApi.getRecentTrades,
 }
@@ -122,6 +130,7 @@ export function createInitialDashboardState(): DashboardOrchestratorState {
     customDateError: null,
     summary: createIdleResource<DashboardSummaryResponse>(),
     pnlCurve: createIdleResource<PnlCurveResponse>(),
+    tradePnlCurve: createIdleResource<TradePnlCurveResponse>(),
     tradeOutcomes: createIdleResource<TradeOutcomesResponse>(),
     recentTrades: createIdleResource<RecentTradesResponse>(),
   }
@@ -216,6 +225,11 @@ export function computeDashboardEmptyStates(
     state.pnlCurve.data !== null &&
     state.pnlCurve.data.points.length === 0
 
+  const emptyTradePnlCurve =
+    state.tradePnlCurve.status === 'success' &&
+    state.tradePnlCurve.data !== null &&
+    state.tradePnlCurve.data.trades.length === 0
+
   const emptyRecentTrades =
     state.recentTrades.status === 'success' &&
     state.recentTrades.data !== null &&
@@ -233,6 +247,7 @@ export function computeDashboardEmptyStates(
     onlyArchivedAccounts,
     noTradesInPeriod,
     emptyPnlPoints,
+    emptyTradePnlCurve,
     emptyRecentTrades,
     hasNullKpis,
   }
@@ -354,6 +369,7 @@ export function createDashboardOrchestrator(
       updateState({
         summary: createIdleResource<DashboardSummaryResponse>(),
         pnlCurve: createIdleResource<PnlCurveResponse>(),
+        tradePnlCurve: createIdleResource<TradePnlCurveResponse>(),
         tradeOutcomes: createIdleResource<TradeOutcomesResponse>(),
       })
       return Promise.resolve()
@@ -366,6 +382,7 @@ export function createDashboardOrchestrator(
     updateState({
       summary: createLoadingResource<DashboardSummaryResponse>(),
       pnlCurve: createLoadingResource<PnlCurveResponse>(),
+      tradePnlCurve: createLoadingResource<TradePnlCurveResponse>(),
       tradeOutcomes: createLoadingResource<TradeOutcomesResponse>(),
     })
 
@@ -393,6 +410,19 @@ export function createDashboardOrchestrator(
       }
     })
 
+    const tradePnlCurveTask = deps
+      .getTradePnlCurve(params, { signal: controller.signal })
+      .then((result) => {
+        if (!isCurrent() || (!result.ok && result.code === 'ABORTED')) {
+          return
+        }
+        if (result.ok) {
+          updateState({ tradePnlCurve: { status: 'success', data: result.data, error: null } })
+        } else {
+          updateState({ tradePnlCurve: { status: 'error', data: null, error: result.message } })
+        }
+      })
+
     const tradeOutcomesTask = deps
       .getTradeOutcomes(params, { signal: controller.signal })
       .then((result) => {
@@ -406,7 +436,9 @@ export function createDashboardOrchestrator(
         }
       })
 
-    return Promise.all([summaryTask, pnlCurveTask, tradeOutcomesTask]).then(() => undefined)
+    return Promise.all([summaryTask, pnlCurveTask, tradePnlCurveTask, tradeOutcomesTask]).then(
+      () => undefined,
+    )
   }
 
   const loadRecentTradesResource = (): Promise<void> => {
@@ -455,6 +487,7 @@ export function createDashboardOrchestrator(
       selectedAccountId: null,
       summary: createIdleResource<DashboardSummaryResponse>(),
       pnlCurve: createIdleResource<PnlCurveResponse>(),
+      tradePnlCurve: createIdleResource<TradePnlCurveResponse>(),
       tradeOutcomes: createIdleResource<TradeOutcomesResponse>(),
       recentTrades: createIdleResource<RecentTradesResponse>(),
     })
@@ -526,6 +559,7 @@ export function createDashboardOrchestrator(
         updateState({
           summary: createIdleResource<DashboardSummaryResponse>(),
           pnlCurve: createIdleResource<PnlCurveResponse>(),
+          tradePnlCurve: createIdleResource<TradePnlCurveResponse>(),
           tradeOutcomes: createIdleResource<TradeOutcomesResponse>(),
         })
       }

@@ -129,6 +129,20 @@ function makeCurve(accountId, currency = 'USD') {
   }
 }
 
+function makeTradePnlCurve(accountId, currency = 'USD') {
+  return {
+    accountId,
+    currency,
+    period: {
+      dateRange: 'THIS_MONTH',
+      timezone: 'UTC',
+      from: '2026-12-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+    },
+    trades: [],
+  }
+}
+
 function makeOutcomes(accountId, currency = 'USD') {
   return {
     accountId,
@@ -543,6 +557,7 @@ describe('DashboardPage and orchestrator integration for KPI cards', () => {
             return { ok: true, data: makeSummary(ACCOUNT_USD_ID) }
           },
           getPnlCurve: async () => ({ ok: true, data: makeCurve(ACCOUNT_USD_ID) }),
+          getTradePnlCurve: async () => ({ ok: true, data: makeTradePnlCurve(ACCOUNT_USD_ID) }),
           getTradeOutcomes: async () => ({ ok: true, data: makeOutcomes(ACCOUNT_USD_ID) }),
           getRecentTrades: async () => ({ ok: true, data: makeRecentTrades(ACCOUNT_USD_ID) }),
         },
@@ -594,6 +609,13 @@ describe('DashboardPage and orchestrator integration for KPI cards', () => {
           getPnlCurve: async (params) => ({
             ok: true,
             data: makeCurve(params.accountId, params.accountId === ACCOUNT_EUR_ID ? 'EUR' : 'USD'),
+          }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(
+              params.accountId,
+              params.accountId === ACCOUNT_EUR_ID ? 'EUR' : 'USD',
+            ),
           }),
           getTradeOutcomes: async (params) => ({
             ok: true,
@@ -694,6 +716,10 @@ describe('DashboardPage and orchestrator integration for KPI cards', () => {
             return monthDeferred.promise
           },
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },
@@ -785,6 +811,10 @@ describe('DashboardPage and orchestrator integration for KPI cards', () => {
             return { ok: true, data: makeSummary(ACCOUNT_USD_ID) }
           },
           getPnlCurve: async (params) => ({ ok: true, data: makeCurve(params.accountId) }),
+          getTradePnlCurve: async (params) => ({
+            ok: true,
+            data: makeTradePnlCurve(params.accountId),
+          }),
           getTradeOutcomes: async (params) => ({ ok: true, data: makeOutcomes(params.accountId) }),
           getRecentTrades: async (accountId) => ({ ok: true, data: makeRecentTrades(accountId) }),
         },

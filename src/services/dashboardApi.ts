@@ -12,12 +12,15 @@ import type {
   ResolvedDashboardPeriod,
   TradeDirection,
   TradeOutcomesResponse,
+  TradePnlCurveItem,
+  TradePnlCurveResponse,
   TradeStatus,
 } from '../types/dashboard.ts'
 import { apiClient, isRecord } from './apiClient.ts'
 
 const DASHBOARD_SUMMARY_ENDPOINT = '/api/v1/dashboard/summary'
 const DASHBOARD_PNL_CURVE_ENDPOINT = '/api/v1/dashboard/pnl-curve'
+const DASHBOARD_TRADE_PNL_CURVE_ENDPOINT = '/api/v1/dashboard/trade-pnl-curve'
 const DASHBOARD_TRADE_OUTCOMES_ENDPOINT = '/api/v1/dashboard/trade-outcomes'
 const DASHBOARD_RECENT_TRADES_ENDPOINT = '/api/v1/dashboard/recent-trades'
 
@@ -286,6 +289,32 @@ export function isPnlCurveResponse(value: unknown): value is PnlCurveResponse {
   )
 }
 
+function isTradePnlCurveItem(value: unknown): value is TradePnlCurveItem {
+  if (!isRecord(value)) {
+    return false
+  }
+
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.symbol) &&
+    isDecimalString(value.netPnl) &&
+    isNonEmptyString(value.closedAt)
+  )
+}
+
+export function isTradePnlCurveResponse(value: unknown): value is TradePnlCurveResponse {
+  if (!isRecord(value) || !Array.isArray(value.trades)) {
+    return false
+  }
+
+  return (
+    isNonEmptyString(value.accountId) &&
+    isNonEmptyString(value.currency) &&
+    isResolvedDashboardPeriod(value.period) &&
+    value.trades.every(isTradePnlCurveItem)
+  )
+}
+
 export function isTradeOutcomesResponse(value: unknown): value is TradeOutcomesResponse {
   if (!isRecord(value)) {
     return false
@@ -396,6 +425,29 @@ export async function getDashboardPnlCurve(
 }
 
 /**
+ * Fetches individual CLOSED trade realized net P&L points ordered by closedAt ASC, id ASC.
+ */
+export async function getDashboardTradePnlCurve(
+  params: DashboardQueryParams,
+  options: ApiRequestOptions = {},
+): Promise<ApiResult<TradePnlCurveResponse>> {
+  const built = buildDashboardQuery(params)
+  if (!built.ok) {
+    return built.error
+  }
+
+  return apiClient.get<TradePnlCurveResponse>(
+    `${DASHBOARD_TRADE_PNL_CURVE_ENDPOINT}?${built.query}`,
+    {
+      ...options,
+      validate: isTradePnlCurveResponse,
+      invalidResponseMessage:
+        'Received an unexpected trade P&L curve response from the server.',
+    },
+  )
+}
+
+/**
  * Fetches trade outcome distribution metrics (CLOSED trades only).
  */
 export async function getDashboardTradeOutcomes(
@@ -440,6 +492,7 @@ export async function getDashboardRecentTrades(
 export const dashboardApi = {
   getSummary: getDashboardSummary,
   getPnlCurve: getDashboardPnlCurve,
+  getTradePnlCurve: getDashboardTradePnlCurve,
   getTradeOutcomes: getDashboardTradeOutcomes,
   getRecentTrades: getDashboardRecentTrades,
 }

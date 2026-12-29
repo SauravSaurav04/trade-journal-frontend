@@ -893,6 +893,13 @@
   gap: var(--space-3);
 }
 
+.dash-pnl-card__title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
 .dash-pnl-card__title {
   font-family: var(--font-display);
   font-size: 0.9375rem;
@@ -906,6 +913,43 @@
   font-weight: 500;
   color: var(--color-text-muted);
   white-space: nowrap;
+}
+
+.dash-curve-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.dash-curve-toggle__btn {
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.dash-curve-toggle__btn:hover {
+  color: var(--color-text-primary);
+}
+
+.dash-curve-toggle__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 201, 40, 0.4);
+}
+
+.dash-curve-toggle__btn--active {
+  color: #161105;
+  background: linear-gradient(135deg, var(--color-gold-bright), var(--color-gold-secondary));
 }
 
 .dash-pnl-chart {

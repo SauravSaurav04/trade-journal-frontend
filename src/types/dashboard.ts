@@ -89,6 +89,20 @@ export interface PnlCurveResponse {
   points: PnlCurvePoint[]
 }
 
+export interface TradePnlCurveItem {
+  id: string
+  symbol: string
+  netPnl: string
+  closedAt: string
+}
+
+export interface TradePnlCurveResponse {
+  accountId: string
+  currency: string
+  period: ResolvedDashboardPeriod
+  trades: TradePnlCurveItem[]
+}
+
 export interface TradeOutcomesResponse {
   accountId: string
   currency: string
