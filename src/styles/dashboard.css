@@ -1776,6 +1776,283 @@
   }
 }
 
+/* Recent Trades Card (Phase 3.7.2) */
+.dash-trades-card {
+  position: relative;
+  min-height: 336px;
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(25, 28, 36, 0.96) 0%, rgba(15, 17, 23, 0.98) 100%);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow: hidden;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.dash-trades-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 201, 40, 0.08) 0%,
+    rgba(255, 201, 40, 0.55) 50%,
+    rgba(255, 201, 40, 0.08) 100%
+  );
+  opacity: 0.7;
+}
+
+.dash-trades-card:hover {
+  border-color: var(--color-gold-border);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(255, 201, 40, 0.08);
+}
+
+.dash-trades-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.dash-trades-card__title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.dash-trades-card__meta {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.dash-trades-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dash-trades-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.dash-trades__th {
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border-medium);
+  white-space: nowrap;
+}
+
+.dash-trades__row {
+  transition: background-color var(--transition-fast);
+}
+
+.dash-trades__row:hover {
+  background-color: rgba(255, 255, 255, 0.025);
+}
+
+.dash-trades__td {
+  padding: 0.72rem 0.65rem;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border-subtle);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dash-trades__row:last-child .dash-trades__td,
+.dash-trades__skeleton-row:last-child .dash-trades__td {
+  border-bottom: none;
+}
+
+.dash-trades__td--empty {
+  width: 32px;
+  color: transparent;
+}
+
+.dash-trades__td--symbol {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.dash-trades__td--num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.dash-trades__td--muted {
+  color: var(--color-text-subtle);
+}
+
+.dash-trades__pnl {
+  font-weight: 600;
+}
+
+.dash-trades__pnl--positive {
+  color: var(--color-positive);
+}
+
+.dash-trades__pnl--negative {
+  color: var(--color-negative);
+}
+
+.dash-trades__pnl--neutral {
+  color: var(--color-text-primary);
+}
+
+.dash-trades__pnl--muted {
+  color: var(--color-text-subtle);
+}
+
+.dash-trade-type {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+}
+
+.dash-trade-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.dash-trade-badge--long {
+  color: var(--color-positive);
+  background-color: rgba(40, 199, 111, 0.12);
+  border-color: rgba(40, 199, 111, 0.34);
+}
+
+.dash-trade-badge--short {
+  color: var(--color-negative);
+  background-color: rgba(234, 84, 85, 0.12);
+  border-color: rgba(234, 84, 85, 0.34);
+}
+
+.dash-trade-badge--open {
+  color: var(--color-gold-bright);
+  background-color: var(--color-gold-soft);
+  border-color: var(--color-gold-border);
+}
+
+.dash-trade-badge--closed {
+  color: var(--color-text-secondary);
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: var(--color-border-medium);
+}
+
+.dash-trades__skeleton-bar {
+  height: 14px;
+  min-width: 42px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  background-size: 200% 100%;
+  animation: dash-kpi-shimmer 1.5s ease-in-out infinite;
+}
+
+.dash-trades-card__state {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.09);
+}
+
+.dash-trades-card__state--error {
+  border-color: rgba(234, 84, 85, 0.35);
+  background: rgba(234, 84, 85, 0.05);
+}
+
+.dash-trades-card__state-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-gold-bright);
+  background-color: var(--color-gold-soft);
+  border: 1px solid rgba(255, 201, 40, 0.28);
+}
+
+.dash-trades-card__state--error .dash-trades-card__state-icon {
+  color: var(--color-negative);
+  background-color: rgba(234, 84, 85, 0.14);
+  border-color: rgba(234, 84, 85, 0.35);
+}
+
+.dash-trades-card__state-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.dash-trades-card__state-title {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.dash-trades-card__state-message {
+  max-width: 320px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-trades-card,
+  .dash-trades__row {
+    transition: none;
+  }
+
+  .dash-trades__skeleton-bar {
+    animation: none;
+  }
+}
+
 /* Lightweight Section Placeholders */
 .dash-placeholder {
   background-color: var(--color-bg-card);

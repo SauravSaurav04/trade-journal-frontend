@@ -4,29 +4,13 @@ import { DashboardKpiCards } from '../components/dashboard/DashboardKpiCards.tsx
 import { DashboardSidebar } from '../components/dashboard/DashboardSidebar.tsx'
 import { PerformanceSummaryCard } from '../components/dashboard/PerformanceSummaryCard.tsx'
 import { PnlCurveCard } from '../components/dashboard/PnlCurveCard.tsx'
+import { RecentTradesCard } from '../components/dashboard/RecentTradesCard.tsx'
 import { TradeOutcomesCard } from '../components/dashboard/TradeOutcomesCard.tsx'
 import { useDashboardData } from '../hooks/useDashboardData.ts'
-import type { ResourceStatus } from '../services/dashboardOrchestrator.ts'
 import type { UserResponse } from '../types/auth.ts'
 
 export interface DashboardPageProps {
   user: UserResponse | null
-}
-
-function getSectionStatusLabel(status: ResourceStatus, awaitingCustomDates: boolean): string {
-  if (awaitingCustomDates && status === 'idle') {
-    return 'Select custom dates'
-  }
-  switch (status) {
-    case 'loading':
-      return 'Loading...'
-    case 'success':
-      return 'Data loaded'
-    case 'error':
-      return 'Unavailable'
-    default:
-      return 'Waiting'
-  }
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
@@ -172,29 +156,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
                   awaitingCustomDates={awaitingCustomDates}
                 />
 
-                <div
-                  className={`dash-placeholder dash-placeholder--panel dash-placeholder--trades${
-                    dashboard.recentTrades.status === 'loading' ? ' dash-placeholder--loading' : ''
-                  }`}
-                  aria-label="Recent trades section"
-                  aria-busy={dashboard.recentTrades.status === 'loading'}
-                >
-                  <div className="dash-placeholder__header">
-                    <h2 className="dash-placeholder__title">Recent Trades</h2>
-                    <span className="dash-placeholder__status">
-                      {dashboard.emptyStates.emptyRecentTrades
-                        ? 'No trades yet'
-                        : getSectionStatusLabel(dashboard.recentTrades.status, false)}
-                    </span>
-                  </div>
-                  <div className="dash-placeholder__rows" aria-hidden="true">
-                    <div className="dash-placeholder__bar" />
-                    <div className="dash-placeholder__bar" />
-                    <div className="dash-placeholder__bar" />
-                    <div className="dash-placeholder__bar" />
-                    <div className="dash-placeholder__bar" />
-                  </div>
-                </div>
+                <RecentTradesCard
+                  recentTrades={dashboard.recentTrades}
+                  currency={activeCurrency}
+                  selectedAccountId={dashboard.selectedAccountId}
+                />
               </section>
             </>
           )}
