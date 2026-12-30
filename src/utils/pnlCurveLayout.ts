@@ -440,7 +440,7 @@ export interface TradePnlCurvePlottedPoint {
   tradeNumber: number
   tradeLabel: string
   id: string
-  symbol: string
+  instrument: string
   x: number
   y: number
   closedAt: string
@@ -580,7 +580,7 @@ export function buildTradePnlCurveGeometry(
       tradeNumber,
       tradeLabel: `#${tradeNumber}`,
       id: trade.id,
-      symbol: trade.symbol,
+      instrument: trade.instrument,
       x: mapIndexToX(index),
       y: mapValueToY(scaledValues[index]),
       closedAt: trade.closedAt,

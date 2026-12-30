@@ -123,8 +123,8 @@ const SAMPLE_ACCOUNTS_RESPONSE = {
 const SAMPLE_PERIOD = {
   dateRange: 'LAST_30_DAYS',
   timezone: 'UTC',
-  from: '2026-11-30',
-  to: '2026-12-29',
+  from: '2026-11-30T00:00:00Z',
+  to: '2026-12-29T00:00:00Z',
 }
 
 const SAMPLE_SUMMARY_RESPONSE = {
@@ -134,6 +134,7 @@ const SAMPLE_SUMMARY_RESPONSE = {
   netPnl: '1240.5000',
   grossPnl: '1290.5000',
   totalFees: '50.0000',
+  totalSwapFees: '0.0000',
   winRate: '66.6700',
   riskRewardRatio: '1.8500',
   profitFactor: '2.4500',
@@ -191,22 +192,44 @@ const SAMPLE_TRADE_OUTCOMES_RESPONSE = {
   grossLoss: '421.5000',
 }
 
+const SAMPLE_TRADE_PNL_CURVE_RESPONSE = {
+  accountId: ACCOUNT_ID,
+  currency: 'USD',
+  period: SAMPLE_PERIOD,
+  trades: [
+    {
+      id: '33333333-3333-3333-3333-333333333333',
+      instrument: 'EURUSD',
+      netPnl: '-15.0000',
+      closedAt: '2026-12-01T10:30:00Z',
+    },
+    {
+      id: '44444444-4444-4444-4444-444444444444',
+      instrument: 'AAPL',
+      netPnl: '120.5000',
+      closedAt: '2026-12-02T15:00:00Z',
+    },
+  ],
+}
+
 const SAMPLE_RECENT_TRADES_RESPONSE = {
   accountId: ACCOUNT_ID,
   currency: 'USD',
   trades: [
     {
       id: '33333333-3333-3333-3333-333333333333',
-      symbol: 'AAPL',
+      tradeNumber: 1,
+      instrument: 'AAPL',
       assetClass: 'STOCK',
-      direction: 'LONG',
+      side: 'BUY',
       status: 'CLOSED',
       strategyId: '44444444-4444-4444-4444-444444444444',
       strategyName: 'Breakout',
-      entryPrice: '185.2500',
-      exitPrice: '190.7500',
-      quantity: '100.0000',
+      entryPrice: '185.25000000',
+      exitPrice: '190.75000000',
+      quantity: '100.00000000',
       fees: '2.5000',
+      swapFee: '0.0000',
       netPnl: '547.5000',
       rMultiple: '2.1900',
       openedAt: '2026-12-20T14:30:00Z',
@@ -214,16 +237,18 @@ const SAMPLE_RECENT_TRADES_RESPONSE = {
     },
     {
       id: '55555555-5555-5555-5555-555555555555',
-      symbol: 'BTCUSD',
+      tradeNumber: 2,
+      instrument: 'BTCUSD',
       assetClass: 'CRYPTO',
-      direction: 'SHORT',
+      side: 'SELL',
       status: 'OPEN',
       strategyId: null,
       strategyName: null,
-      entryPrice: '98500.0000',
+      entryPrice: '98500.00000000',
       exitPrice: null,
-      quantity: '0.2500',
+      quantity: '0.25000000',
       fees: '12.0000',
+      swapFee: '-1.2500',
       netPnl: null,
       rMultiple: null,
       openedAt: '2026-12-28T09:00:00Z',
@@ -860,6 +885,7 @@ describe('dashboardApi', () => {
       netPnl: '0.0000',
       grossPnl: '0.0000',
       totalFees: '0.0000',
+      totalSwapFees: '0.0000',
       winRate: null,
       riskRewardRatio: null,
       profitFactor: null,
@@ -937,7 +963,142 @@ describe('dashboardApi', () => {
       assert.equal(openTrade.closedAt, null)
       assert.equal(openTrade.strategyId, null)
       assert.equal(openTrade.strategyName, null)
-      assert.equal(openTrade.entryPrice, '98500.0000')
+      assert.equal(openTrade.entryPrice, '98500.00000000')
+      assert.equal(openTrade.tradeNumber, 2)
+      assert.equal(openTrade.instrument, 'BTCUSD')
+      assert.equal(openTrade.side, 'SELL')
+      assert.equal(openTrade.swapFee, '-1.2500')
+    } finally {
+      await close()
+    }
+  })
+
+  it('validates Phase 1 contract updates (totalSwapFees, swapFee, tradeNumber, instrument, side, assetClass)', async () => {
+    const { dashboardApi, close } = await loadModules('http://localhost:8080')
+    try {
+      // Summary: positive and negative totalSwapFees accepted
+      for (const totalSwapFees of ['0.0000', '14.2500', '-3.7500']) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, { ...SAMPLE_SUMMARY_RESPONSE, totalSwapFees })
+        const res = await dashboardApi.getSummary({ accountId: ACCOUNT_ID })
+        assert.equal(res.ok, true)
+        assert.equal(res.data.totalSwapFees, totalSwapFees)
+      }
+
+      // Summary: missing or invalid totalSwapFees rejected
+      const { totalSwapFees: _omittedSwap, ...summaryWithoutSwap } = SAMPLE_SUMMARY_RESPONSE
+      for (const invalidSummary of [
+        summaryWithoutSwap,
+        { ...SAMPLE_SUMMARY_RESPONSE, totalSwapFees: 0 },
+        { ...SAMPLE_SUMMARY_RESPONSE, totalSwapFees: null },
+        { ...SAMPLE_SUMMARY_RESPONSE, totalSwapFees: 'abc' },
+      ]) {
+        globalThis.fetch = async () => createJsonResponse(200, invalidSummary)
+        const res = await dashboardApi.getSummary({ accountId: ACCOUNT_ID })
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
+
+      // Recent trades: positive and negative swapFee accepted; COMMODITY & INDEX accepted; tradeNumber >= 1 accepted
+      const baseTrade = SAMPLE_RECENT_TRADES_RESPONSE.trades[0]
+      for (const override of [
+        { tradeNumber: 1, swapFee: '5.2500', side: 'BUY', assetClass: 'COMMODITY', instrument: 'XAUUSD' },
+        { tradeNumber: 42, swapFee: '-2.5000', side: 'SELL', assetClass: 'INDEX', instrument: 'NDX100' },
+      ]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, {
+            ...SAMPLE_RECENT_TRADES_RESPONSE,
+            trades: [{ ...baseTrade, ...override }],
+          })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, true)
+        assert.equal(res.data.trades[0].tradeNumber, override.tradeNumber)
+        assert.equal(res.data.trades[0].swapFee, override.swapFee)
+        assert.equal(res.data.trades[0].side, override.side)
+        assert.equal(res.data.trades[0].assetClass, override.assetClass)
+        assert.equal(res.data.trades[0].instrument, override.instrument)
+      }
+
+      // Recent trades: missing/invalid swapFee rejected
+      const { swapFee: _omittedTradeSwap, ...tradeWithoutSwap } = baseTrade
+      for (const badTrade of [
+        tradeWithoutSwap,
+        { ...baseTrade, swapFee: 1.25 },
+        { ...baseTrade, swapFee: null },
+        { ...baseTrade, swapFee: 'invalid' },
+      ]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, { ...SAMPLE_RECENT_TRADES_RESPONSE, trades: [badTrade] })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
+
+      // Recent trades: tradeNumber 0, negative, non-integer, or missing rejected
+      const { tradeNumber: _omittedNumber, ...tradeWithoutNumber } = baseTrade
+      for (const badTrade of [
+        tradeWithoutNumber,
+        { ...baseTrade, tradeNumber: 0 },
+        { ...baseTrade, tradeNumber: -1 },
+        { ...baseTrade, tradeNumber: 1.5 },
+        { ...baseTrade, tradeNumber: '1' },
+        { ...baseTrade, tradeNumber: null },
+      ]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, { ...SAMPLE_RECENT_TRADES_RESPONSE, trades: [badTrade] })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
+
+      // Recent trades: old LONG/SHORT values and old symbol/direction fields rejected
+      const { instrument: _omittedInst, side: _omittedSide, ...tradeWithoutInstSide } = baseTrade
+      for (const badTrade of [
+        { ...baseTrade, side: 'LONG' },
+        { ...baseTrade, side: 'SHORT' },
+        { ...tradeWithoutInstSide, symbol: 'AAPL', direction: 'LONG' },
+        { ...tradeWithoutInstSide, instrument: 'AAPL', direction: 'BUY' },
+        { ...tradeWithoutInstSide, symbol: 'AAPL', side: 'BUY' },
+      ]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, { ...SAMPLE_RECENT_TRADES_RESPONSE, trades: [badTrade] })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
+
+      // Trade P&L curve: empty and non-empty valid responses accepted; old symbol field rejected
+      globalThis.fetch = async () =>
+        createJsonResponse(200, { ...SAMPLE_TRADE_PNL_CURVE_RESPONSE, trades: [] })
+      const emptyCurveRes = await dashboardApi.getTradePnlCurve({
+        accountId: ACCOUNT_ID,
+        dateRange: 'ALL_TIME',
+      })
+      assert.equal(emptyCurveRes.ok, true)
+      assert.deepEqual(emptyCurveRes.data.trades, [])
+
+      globalThis.fetch = async () => createJsonResponse(200, SAMPLE_TRADE_PNL_CURVE_RESPONSE)
+      const curveRes = await dashboardApi.getTradePnlCurve({
+        accountId: ACCOUNT_ID,
+        dateRange: 'LAST_30_DAYS',
+      })
+      assert.equal(curveRes.ok, true)
+      assert.equal(curveRes.data.trades[0].instrument, 'EURUSD')
+      assert.equal(curveRes.data.trades[1].instrument, 'AAPL')
+
+      const { instrument: _curveInst, ...curveItemWithoutInst } =
+        SAMPLE_TRADE_PNL_CURVE_RESPONSE.trades[0]
+      globalThis.fetch = async () =>
+        createJsonResponse(200, {
+          ...SAMPLE_TRADE_PNL_CURVE_RESPONSE,
+          trades: [{ ...curveItemWithoutInst, symbol: 'EURUSD' }],
+        })
+      const oldCurveRes = await dashboardApi.getTradePnlCurve({
+        accountId: ACCOUNT_ID,
+        dateRange: 'LAST_30_DAYS',
+      })
+      assert.equal(oldCurveRes.ok, false)
+      assert.equal(oldCurveRes.code, 'INVALID_RESPONSE')
     } finally {
       await close()
     }

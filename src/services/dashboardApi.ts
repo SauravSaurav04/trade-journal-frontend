@@ -10,10 +10,10 @@ import type {
   RecentTradeItem,
   RecentTradesResponse,
   ResolvedDashboardPeriod,
-  TradeDirection,
   TradeOutcomesResponse,
   TradePnlCurveItem,
   TradePnlCurveResponse,
+  TradeSide,
   TradeStatus,
 } from '../types/dashboard.ts'
 import { apiClient, isRecord } from './apiClient.ts'
@@ -47,10 +47,12 @@ const VALID_ASSET_CLASSES = new Set<AssetClass>([
   'FOREX',
   'CRYPTO',
   'FUTURES',
+  'COMMODITY',
+  'INDEX',
   'OTHER',
 ])
 
-const VALID_TRADE_DIRECTIONS = new Set<TradeDirection>(['LONG', 'SHORT'])
+const VALID_TRADE_SIDES = new Set<TradeSide>(['BUY', 'SELL'])
 const VALID_TRADE_STATUSES = new Set<TradeStatus>(['OPEN', 'CLOSED'])
 
 function isNonEmptyString(value: unknown): value is string {
@@ -71,6 +73,10 @@ function isNullableDecimalString(value: unknown): value is string | null {
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && Number.isFinite(value) && value >= 0
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && Number.isFinite(value) && value >= 1
 }
 
 function isDashboardDateRange(value: unknown): value is DashboardDateRange {
@@ -250,6 +256,7 @@ export function isDashboardSummaryResponse(
     isDecimalString(value.netPnl) &&
     isDecimalString(value.grossPnl) &&
     isDecimalString(value.totalFees) &&
+    isDecimalString(value.totalSwapFees) &&
     isNullableDecimalString(value.winRate) &&
     isNullableDecimalString(value.riskRewardRatio) &&
     isNullableDecimalString(value.profitFactor) &&
@@ -296,7 +303,7 @@ function isTradePnlCurveItem(value: unknown): value is TradePnlCurveItem {
 
   return (
     isNonEmptyString(value.id) &&
-    isNonEmptyString(value.symbol) &&
+    isNonEmptyString(value.instrument) &&
     isDecimalString(value.netPnl) &&
     isNonEmptyString(value.closedAt)
   )
@@ -342,8 +349,8 @@ function isAssetClass(value: unknown): value is AssetClass {
   return typeof value === 'string' && VALID_ASSET_CLASSES.has(value as AssetClass)
 }
 
-function isTradeDirection(value: unknown): value is TradeDirection {
-  return typeof value === 'string' && VALID_TRADE_DIRECTIONS.has(value as TradeDirection)
+function isTradeSide(value: unknown): value is TradeSide {
+  return typeof value === 'string' && VALID_TRADE_SIDES.has(value as TradeSide)
 }
 
 function isTradeStatus(value: unknown): value is TradeStatus {
@@ -357,9 +364,10 @@ function isRecentTradeItem(value: unknown): value is RecentTradeItem {
 
   return (
     isNonEmptyString(value.id) &&
-    isNonEmptyString(value.symbol) &&
+    isPositiveInteger(value.tradeNumber) &&
+    isNonEmptyString(value.instrument) &&
     isAssetClass(value.assetClass) &&
-    isTradeDirection(value.direction) &&
+    isTradeSide(value.side) &&
     isTradeStatus(value.status) &&
     isNullableString(value.strategyId) &&
     isNullableString(value.strategyName) &&
@@ -367,6 +375,7 @@ function isRecentTradeItem(value: unknown): value is RecentTradeItem {
     isNullableDecimalString(value.exitPrice) &&
     isDecimalString(value.quantity) &&
     isDecimalString(value.fees) &&
+    isDecimalString(value.swapFee) &&
     isNullableDecimalString(value.netPnl) &&
     isNullableDecimalString(value.rMultiple) &&
     isNonEmptyString(value.openedAt) &&

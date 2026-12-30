@@ -99,6 +99,7 @@ function makeSummary(accountId, overrides = {}) {
     netPnl: '125.5000',
     grossPnl: '130.0000',
     totalFees: '4.5000',
+    totalSwapFees: '0.0000',
     winRate: '50.0000',
     riskRewardRatio: '1.5000',
     profitFactor: '1.8000',

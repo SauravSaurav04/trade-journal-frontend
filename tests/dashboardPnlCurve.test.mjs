@@ -150,6 +150,7 @@ function makeSummary(accountId, currency = 'USD') {
     netPnl: '0.0000',
     grossPnl: '0.0000',
     totalFees: '0.0000',
+    totalSwapFees: '0.0000',
     winRate: null,
     riskRewardRatio: null,
     profitFactor: null,

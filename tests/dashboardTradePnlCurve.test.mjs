@@ -97,31 +97,31 @@ const ACCOUNT_EUR = {
 const SAMPLE_TRADES = [
   {
     id: 'aaaa1111-1111-1111-1111-111111111111',
-    symbol: 'EURUSD',
+    instrument: 'EURUSD',
     netPnl: '-15.0000',
     closedAt: '2026-12-01T10:30:00Z',
   },
   {
     id: 'bbbb2222-2222-2222-2222-222222222222',
-    symbol: 'XAUUSD',
+    instrument: 'XAUUSD',
     netPnl: '-30.0000',
     closedAt: '2026-12-02T14:15:00Z',
   },
   {
     id: 'cccc3333-3333-3333-3333-333333333333',
-    symbol: 'NDX100',
+    instrument: 'NDX100',
     netPnl: '20.0000',
     closedAt: '2026-12-03T09:00:00Z',
   },
   {
     id: 'dddd4444-4444-4444-4444-444444444444',
-    symbol: 'AUDUSD',
+    instrument: 'AUDUSD',
     netPnl: '0.0000',
     closedAt: '2026-12-04T12:00:00Z',
   },
   {
     id: 'eeee5555-5555-5555-5555-555555555555',
-    symbol: 'USDCHF',
+    instrument: 'USDCHF',
     netPnl: '45.0000',
     closedAt: '2026-12-05T16:45:00Z',
   },
@@ -155,6 +155,7 @@ function makeSummary(accountId, currency = 'USD') {
     netPnl: '0.0000',
     grossPnl: '0.0000',
     totalFees: '0.0000',
+    totalSwapFees: '0.0000',
     winRate: null,
     riskRewardRatio: null,
     profitFactor: null,
@@ -277,11 +278,20 @@ describe('trade-pnl-curve API integration & validation', () => {
       assert.equal(
         isTradePnlCurveResponse(
           makeTradeCurveResponse(ACCOUNT_USD_ID, [
-            { id: '1', symbol: 'EURUSD', netPnl: 'not-a-number', closedAt: '2026-12-01T10:00:00Z' },
+            { id: '1', instrument: 'EURUSD', netPnl: 'not-a-number', closedAt: '2026-12-01T10:00:00Z' },
           ]),
         ),
         false,
       )
+      assert.equal(
+        isTradePnlCurveResponse(
+          makeTradeCurveResponse(ACCOUNT_USD_ID, [
+            { id: '1', symbol: 'EURUSD', netPnl: '10.0000', closedAt: '2026-12-01T10:00:00Z' },
+          ]),
+        ),
+        false,
+      )
+      assert.equal(isTradePnlCurveResponse(makeTradeCurveResponse(ACCOUNT_USD_ID, [])), true)
       assert.equal(isTradePnlCurveResponse(makeTradeCurveResponse(ACCOUNT_USD_ID)), true)
 
       const invalid = await dashboardApi.getTradePnlCurve({
@@ -321,7 +331,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
         ['#1', '#2', '#3', '#4', '#5'],
       )
       assert.deepEqual(
-        geometry.points.map((p) => p.symbol),
+        geometry.points.map((p) => p.instrument),
         ['EURUSD', 'XAUUSD', 'NDX100', 'AUDUSD', 'USDCHF'],
       )
       // Must preserve individual netPnl, NOT cumulative (-15, -45, -25, -25, +20)
@@ -353,8 +363,8 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
     try {
       const allPos = layout.buildTradePnlCurveGeometry(
         [
-          { id: '1', symbol: 'AAPL', netPnl: '100.0000', closedAt: '2026-12-01T10:00:00Z' },
-          { id: '2', symbol: 'MSFT', netPnl: '250.5000', closedAt: '2026-12-02T10:00:00Z' },
+          { id: '1', instrument: 'AAPL', netPnl: '100.0000', closedAt: '2026-12-01T10:00:00Z' },
+          { id: '2', instrument: 'MSFT', netPnl: '250.5000', closedAt: '2026-12-02T10:00:00Z' },
         ],
         'USD',
       )
@@ -364,8 +374,8 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
 
       const allNeg = layout.buildTradePnlCurveGeometry(
         [
-          { id: '1', symbol: 'AAPL', netPnl: '-40.0000', closedAt: '2026-12-01T10:00:00Z' },
-          { id: '2', symbol: 'MSFT', netPnl: '-120.0000', closedAt: '2026-12-02T10:00:00Z' },
+          { id: '1', instrument: 'AAPL', netPnl: '-40.0000', closedAt: '2026-12-01T10:00:00Z' },
+          { id: '2', instrument: 'MSFT', netPnl: '-120.0000', closedAt: '2026-12-02T10:00:00Z' },
         ],
         'USD',
       )
@@ -374,7 +384,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
       assert.ok(allNeg.points[1].y > allNeg.points[0].y)
 
       const zeroOnly = layout.buildTradePnlCurveGeometry(
-        [{ id: '1', symbol: 'EURUSD', netPnl: '0.0000', closedAt: '2026-12-01T10:00:00Z' }],
+        [{ id: '1', instrument: 'EURUSD', netPnl: '0.0000', closedAt: '2026-12-01T10:00:00Z' }],
         'USD',
       )
       assert.ok(zeroOnly)
@@ -385,7 +395,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
         [
           {
             id: '1',
-            symbol: 'BTCUSD',
+            instrument: 'BTCUSD',
             netPnl: '9007199254740993.1234',
             closedAt: '2026-12-01T10:00:00Z',
           },
@@ -405,14 +415,14 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
     try {
       const geometry = layout.buildTradePnlCurveGeometry(
         [
-          { id: 'z-id', symbol: 'SECOND', netPnl: '50.0000', closedAt: '2026-12-01T12:00:00Z' },
-          { id: 'a-id', symbol: 'FIRST', netPnl: '-25.0000', closedAt: '2026-12-01T12:00:00Z' },
+          { id: 'z-id', instrument: 'SECOND', netPnl: '50.0000', closedAt: '2026-12-01T12:00:00Z' },
+          { id: 'a-id', instrument: 'FIRST', netPnl: '-25.0000', closedAt: '2026-12-01T12:00:00Z' },
         ],
         'USD',
       )
       assert.ok(geometry)
       assert.deepEqual(
-        geometry.points.map((p) => p.symbol),
+        geometry.points.map((p) => p.instrument),
         ['FIRST', 'SECOND'],
       )
       assert.deepEqual(
@@ -426,7 +436,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
 })
 
 describe('TradePnlCurveCard component', () => {
-  it('renders #1..#N X-axis, individual P&L tooltip with symbol & closing date, and no dates on X-axis', async () => {
+  it('renders #1..#N X-axis, individual P&L tooltip with instrument & closing date, and no dates on X-axis', async () => {
     const { TradePnlCurveCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -452,7 +462,10 @@ describe('TradePnlCurveCard component', () => {
       // Tooltip fields for active trade #2
       assert.match(html, /data-trade-pnl-tooltip="true"/)
       assert.match(html, /Trade #2/)
-      assert.match(html, /data-tooltip-trade-symbol="true"[^>]*>XAUUSD</)
+      assert.match(html, /data-trade-instrument="XAUUSD"/)
+      assert.match(html, /<dt>Instrument<\/dt>/)
+      assert.match(html, /data-tooltip-trade-instrument="true"[^>]*>XAUUSD</)
+      assert.doesNotMatch(html, /<dt>Symbol<\/dt>/)
       assert.match(html, /data-tooltip-trade-pnl="true"[^>]*>-\$30\.00</)
       assert.match(html, /data-tooltip-trade-closed-at="true"[^>]*>Dec 2, 2026</)
       // Must NOT display cumulative sum (-$45.00) in tooltip
@@ -601,7 +614,7 @@ describe('TradePnlCurveCard component', () => {
           [
             {
               id: 'eur-1',
-              symbol: 'DAX40',
+              instrument: 'DAX40',
               netPnl: '125.0000',
               closedAt: '2026-12-10T15:00:00Z',
             },

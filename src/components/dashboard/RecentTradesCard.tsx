@@ -3,7 +3,7 @@ import type { ResourceState } from '../../services/dashboardOrchestrator.ts'
 import type {
   RecentTradeItem,
   RecentTradesResponse,
-  TradeDirection,
+  TradeSide,
   TradeStatus,
 } from '../../types/dashboard.ts'
 import {
@@ -26,9 +26,9 @@ const SKELETON_ROW_COUNT = 5
 
 const TABLE_COLUMNS = [
   '#',
-  'Symbol',
+  'Instrument',
   'Type',
-  'Direction',
+  'Side',
   'Entry',
   'Exit',
   'Quantity',
@@ -76,8 +76,8 @@ function getPnlToneClass(netPnl: string | null): string {
   }
 }
 
-function getDirectionBadgeClass(direction: TradeDirection): string {
-  return direction === 'LONG' ? 'dash-trade-badge--long' : 'dash-trade-badge--short'
+function getSideBadgeClass(side: TradeSide): string {
+  return side === 'BUY' ? 'dash-trade-badge--buy' : 'dash-trade-badge--sell'
 }
 
 function getStatusBadgeClass(status: TradeStatus): string {
@@ -125,20 +125,21 @@ function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
 
   return (
     <tr key={trade.id} className="dash-trades__row" data-trade-id={trade.id}>
-      {/* # column intentionally left empty (no fabricated trade numbers) */}
-      <td className="dash-trades__td dash-trades__td--empty" data-trade-cell="index" />
+      <td className="dash-trades__td dash-trades__td--number" data-trade-cell="index">
+        {trade.tradeNumber}
+      </td>
 
-      <td className="dash-trades__td dash-trades__td--symbol" data-trade-cell="symbol">
-        {trade.symbol}
+      <td className="dash-trades__td dash-trades__td--instrument" data-trade-cell="instrument">
+        {trade.instrument}
       </td>
 
       <td className="dash-trades__td dash-trades__td--type" data-trade-cell="type">
         <span className="dash-trade-type">{trade.assetClass}</span>
       </td>
 
-      <td className="dash-trades__td" data-trade-cell="direction">
-        <span className={`dash-trade-badge ${getDirectionBadgeClass(trade.direction)}`}>
-          {trade.direction}
+      <td className="dash-trades__td" data-trade-cell="side">
+        <span className={`dash-trade-badge ${getSideBadgeClass(trade.side)}`}>
+          {trade.side}
         </span>
       </td>
 
@@ -221,8 +222,12 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
                 <tr key={rowIndex} className="dash-trades__skeleton-row">
                   {TABLE_COLUMNS.map((column) => (
                     <td key={column} className="dash-trades__td">
-                      {column === '#' || column === 'Risk' ? null : (
-                        <div className="dash-trades__skeleton-bar" />
+                      {column === 'Risk' ? null : (
+                        <div
+                          className={`dash-trades__skeleton-bar${
+                            column === '#' ? ' dash-trades__skeleton-bar--compact' : ''
+                          }`}
+                        />
                       )}
                     </td>
                   ))}

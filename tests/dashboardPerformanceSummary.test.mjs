@@ -96,6 +96,7 @@ function makeSummary(accountId, overrides = {}) {
     netPnl: '1245.5000',
     grossPnl: '1310.0000',
     totalFees: '64.5000',
+    totalSwapFees: '12.3400',
     winRate: '58.33',
     riskRewardRatio: '1.30',
     profitFactor: '2.27',
@@ -209,6 +210,8 @@ describe('PerformanceSummaryCard component', () => {
       assert.equal(extractValue(html, 'max-drawdown-percent'), '1.63%')
       assert.equal(extractValue(html, 'gross-pnl'), '+$1,310.00')
       assert.equal(extractValue(html, 'total-fees'), '$64.50')
+      assert.doesNotMatch(html, /Swap/i)
+      assert.doesNotMatch(html, /12\.34/)
 
       // Fields from TradeOutcomesResponse must not be fabricated or aliased here
       assert.doesNotMatch(html, /Gross Profit/)

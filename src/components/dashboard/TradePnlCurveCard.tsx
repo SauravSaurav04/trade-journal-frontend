@@ -304,7 +304,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
               {geometry.points.map((point) => {
                 const isActive = activeIndex === point.index
                 const isVisibleDot = showPermanentDots || geometry.isSinglePoint || isActive
-                const ariaDescription = `Trade ${point.tradeLabel} ${point.symbol}: Net P&L ${point.formattedNetPnl}, closed ${point.closingDateLabel}`
+                const ariaDescription = `Trade ${point.tradeLabel} ${point.instrument}: Net P&L ${point.formattedNetPnl}, closed ${point.closingDateLabel}`
 
                 return (
                   <g
@@ -316,7 +316,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
                     aria-describedby={isActive ? tooltipId : undefined}
                     data-trade-pnl-point={point.tradeLabel}
                     data-trade-id={point.id}
-                    data-trade-symbol={point.symbol}
+                    data-trade-instrument={point.instrument}
                     data-trade-net-pnl={point.formattedNetPnl}
                     onMouseEnter={() => setActiveIndex(point.index)}
                     onPointerEnter={() => setActiveIndex(point.index)}
@@ -363,7 +363,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
             >
               <div className="dash-pnl-tooltip__header">
                 <span className="dash-pnl-tooltip__date">Trade {activePoint.tradeLabel}</span>
-                <span className="dash-pnl-tooltip__trades">{activePoint.symbol}</span>
+                <span className="dash-pnl-tooltip__trades">{activePoint.instrument}</span>
               </div>
               <dl className="dash-pnl-tooltip__rows">
                 <div className="dash-pnl-tooltip__row">
@@ -376,9 +376,9 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
                   </dd>
                 </div>
                 <div className="dash-pnl-tooltip__row">
-                  <dt>Symbol</dt>
-                  <dd data-tooltip-trade-symbol="true" className="dash-pnl-tooltip__value">
-                    {activePoint.symbol}
+                  <dt>Instrument</dt>
+                  <dd data-tooltip-trade-instrument="true" className="dash-pnl-tooltip__value">
+                    {activePoint.instrument}
                   </dd>
                 </div>
                 <div className="dash-pnl-tooltip__row">

@@ -95,9 +95,10 @@ const ACCOUNT_EUR = {
 function makeTrade(id, overrides = {}) {
   return {
     id,
-    symbol: 'AAPL',
+    tradeNumber: 1,
+    instrument: 'AAPL',
     assetClass: 'STOCK',
-    direction: 'LONG',
+    side: 'BUY',
     status: 'CLOSED',
     strategyId: null,
     strategyName: null,
@@ -105,6 +106,7 @@ function makeTrade(id, overrides = {}) {
     exitPrice: '195.00000000',
     quantity: '50.00000000',
     fees: '2.5000',
+    swapFee: '0.0000',
     netPnl: '222.5000',
     rMultiple: '2.2250',
     openedAt: '2026-12-27T14:35:00Z',
@@ -115,41 +117,48 @@ function makeTrade(id, overrides = {}) {
 
 const SAMPLE_TRADES = [
   makeTrade('t1', {
-    symbol: 'EUR/USD',
+    tradeNumber: 12,
+    instrument: 'EUR/USD',
     assetClass: 'FOREX',
-    direction: 'SHORT',
+    side: 'SELL',
     status: 'OPEN',
     entryPrice: '1.08451234',
     exitPrice: null,
     quantity: '100000.00000000',
+    swapFee: '-13.5700',
     netPnl: null,
     rMultiple: '1.5000',
     closedAt: null,
   }),
   makeTrade('t2', {
-    symbol: 'AAPL',
+    tradeNumber: 11,
+    instrument: 'AAPL',
     assetClass: 'STOCK',
-    direction: 'LONG',
+    side: 'BUY',
     status: 'CLOSED',
     entryPrice: '190.50000000',
     exitPrice: '195.00000000',
     quantity: '50.00000000',
+    swapFee: '17.8900',
     netPnl: '222.5000',
   }),
   makeTrade('t3', {
-    symbol: 'BTC/USD',
+    tradeNumber: 10,
+    instrument: 'BTC/USD',
     assetClass: 'CRYPTO',
-    direction: 'SHORT',
+    side: 'SELL',
     status: 'CLOSED',
     entryPrice: '98500.25000000',
     exitPrice: '99100.50000000',
     quantity: '0.25000000',
+    swapFee: '2.3400',
     netPnl: '-150.0625',
   }),
   makeTrade('t4', {
-    symbol: 'ESZ6',
+    tradeNumber: 9,
+    instrument: 'ESZ6',
     assetClass: 'FUTURES',
-    direction: 'LONG',
+    side: 'BUY',
     status: 'CLOSED',
     entryPrice: '6010.00000000',
     exitPrice: '6010.00000000',
@@ -157,9 +166,10 @@ const SAMPLE_TRADES = [
     netPnl: '0.0000',
   }),
   makeTrade('t5', {
-    symbol: 'NVDA',
+    tradeNumber: 8,
+    instrument: 'NVDA',
     assetClass: 'OPTIONS',
-    direction: 'LONG',
+    side: 'BUY',
     status: 'CLOSED',
     entryPrice: '12.35000000',
     exitPrice: '14.10000000',
@@ -167,7 +177,8 @@ const SAMPLE_TRADES = [
     netPnl: '350.0000',
   }),
   makeTrade('t6', {
-    symbol: 'SHOULD_NOT_SHOW',
+    tradeNumber: 7,
+    instrument: 'SHOULD_NOT_SHOW',
     netPnl: '999.0000',
   }),
 ]
@@ -185,6 +196,7 @@ function makeSummary(accountId, currency = 'USD') {
     netPnl: '0.0000',
     grossPnl: '0.0000',
     totalFees: '0.0000',
+    totalSwapFees: '0.0000',
     winRate: null,
     riskRewardRatio: null,
     profitFactor: null,
@@ -303,9 +315,9 @@ describe('RecentTradesCard component', () => {
       assert.match(html, /data-trades-status="ready"/)
       assert.deepEqual(extractHeaders(html), [
         '#',
-        'Symbol',
+        'Instrument',
         'Type',
-        'Direction',
+        'Side',
         'Entry',
         'Exit',
         'Quantity',
@@ -322,7 +334,7 @@ describe('RecentTradesCard component', () => {
     }
   })
 
-  it('maps backend fields accurately, leaves # and Risk empty, and distinguishes states/signs', async () => {
+  it('maps backend fields accurately, shows tradeNumber, leaves Risk empty, omits swapFee, and distinguishes states/signs', async () => {
     const { RecentTradesCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -341,13 +353,13 @@ describe('RecentTradesCard component', () => {
         }),
       )
 
-      // Open SHORT Forex trade with null exit & null netPnl (even with rMultiple populated)
+      // Open SELL Forex trade with null exit & null netPnl (even with rMultiple populated)
       const openRow = extractRow(html, 't1')
-      assert.equal(extractCell(openRow, 'index'), '')
+      assert.equal(extractCell(openRow, 'index'), '12')
       assert.equal(extractCell(openRow, 'risk'), '')
-      assert.equal(extractCell(openRow, 'symbol'), 'EUR/USD')
+      assert.equal(extractCell(openRow, 'instrument'), 'EUR/USD')
       assert.match(extractCell(openRow, 'type'), />FOREX</)
-      assert.match(extractCell(openRow, 'direction'), /dash-trade-badge--short[^>]*>SHORT</)
+      assert.match(extractCell(openRow, 'side'), /dash-trade-badge--sell[^>]*>SELL</)
       assert.equal(extractCell(openRow, 'entry'), '1.08451234')
       assert.equal(extractCell(openRow, 'exit'), '—')
       assert.match(openRow, /data-trade-cell="exit"[^>]*aria-label="Unavailable"/)
@@ -355,31 +367,43 @@ describe('RecentTradesCard component', () => {
       assert.equal(extractCell(openRow, 'pnl'), '—')
       assert.match(extractCell(openRow, 'status'), /dash-trade-badge--open[^>]*>OPEN</)
       assert.doesNotMatch(openRow, /1\.50/)
+      assert.doesNotMatch(openRow, /13\.57/)
 
-      // Closed LONG Stock trade with positive P&L
+      // Closed BUY Stock trade with positive P&L
       const winRow = extractRow(html, 't2')
-      assert.equal(extractCell(winRow, 'index'), '')
+      assert.equal(extractCell(winRow, 'index'), '11')
       assert.equal(extractCell(winRow, 'risk'), '')
-      assert.match(extractCell(winRow, 'direction'), /dash-trade-badge--long[^>]*>LONG</)
+      assert.match(extractCell(winRow, 'side'), /dash-trade-badge--buy[^>]*>BUY</)
       assert.equal(extractCell(winRow, 'entry'), '190.50')
       assert.equal(extractCell(winRow, 'exit'), '195.00')
       assert.equal(extractCell(winRow, 'quantity'), '50')
       assert.equal(extractCell(winRow, 'pnl'), '+$222.50')
       assert.match(winRow, /dash-trades__pnl--positive/)
       assert.match(extractCell(winRow, 'status'), /dash-trade-badge--closed[^>]*>CLOSED</)
+      assert.doesNotMatch(winRow, /17\.89/)
 
-      // Closed SHORT Crypto trade with negative P&L & fractional precision
+      // Closed SELL Crypto trade with negative P&L & fractional precision
       const lossRow = extractRow(html, 't3')
+      assert.equal(extractCell(lossRow, 'index'), '10')
       assert.equal(extractCell(lossRow, 'entry'), '98,500.25')
       assert.equal(extractCell(lossRow, 'exit'), '99,100.50')
       assert.equal(extractCell(lossRow, 'quantity'), '0.25')
       assert.equal(extractCell(lossRow, 'pnl'), '-$150.0625')
       assert.match(lossRow, /dash-trades__pnl--negative/)
+      assert.doesNotMatch(lossRow, /2\.34/)
 
-      // Closed LONG Futures trade with zero P&L
+      // Closed BUY Futures trade with zero P&L
       const zeroRow = extractRow(html, 't4')
+      assert.equal(extractCell(zeroRow, 'index'), '9')
       assert.equal(extractCell(zeroRow, 'pnl'), '$0.00')
       assert.match(zeroRow, /dash-trades__pnl--neutral/)
+
+      // swapFee and old labels must never be displayed
+      assert.doesNotMatch(html, /Swap/i)
+      assert.doesNotMatch(html, />Symbol</)
+      assert.doesNotMatch(html, />Direction</)
+      assert.doesNotMatch(html, />LONG</)
+      assert.doesNotMatch(html, />SHORT</)
     } finally {
       await close()
     }
@@ -455,6 +479,7 @@ describe('RecentTradesCard component', () => {
       assert.match(loadingHtml, /data-trades-status="loading"/)
       assert.equal(extractHeaders(loadingHtml).length, 10)
       assert.equal((loadingHtml.match(/dash-trades__skeleton-row/g) ?? []).length, 5)
+      assert.equal((loadingHtml.match(/dash-trades__skeleton-bar--compact/g) ?? []).length, 5)
       assert.deepEqual(extractTradeIds(loadingHtml), [])
 
       const staleHtml = renderToStaticMarkup(
@@ -536,7 +561,7 @@ describe('Recent Trades orchestrator integration & regression checks', () => {
                 data: {
                   accountId: ACCOUNT_USD_ID,
                   currency: 'USD',
-                  trades: [makeTrade('u1', { symbol: 'AAPL', netPnl: '222.5000' })],
+                  trades: [makeTrade('u1', { instrument: 'AAPL', netPnl: '222.5000' })],
                 },
               }
             }
@@ -549,7 +574,7 @@ describe('Recent Trades orchestrator integration & regression checks', () => {
               data: {
                 accountId: ACCOUNT_EUR_ID,
                 currency: 'EUR',
-                trades: [makeTrade('e1', { symbol: 'SAP', netPnl: '410.0000' })],
+                trades: [makeTrade('e1', { instrument: 'SAP', netPnl: '410.0000' })],
               },
             }
           },

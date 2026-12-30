@@ -63,6 +63,7 @@ export interface DashboardSummaryResponse {
   netPnl: string
   grossPnl: string
   totalFees: string
+  totalSwapFees: string
   winRate: string | null
   riskRewardRatio: string | null
   profitFactor: string | null
@@ -91,7 +92,7 @@ export interface PnlCurveResponse {
 
 export interface TradePnlCurveItem {
   id: string
-  symbol: string
+  instrument: string
   netPnl: string
   closedAt: string
 }
@@ -126,17 +127,20 @@ export type AssetClass =
   | 'FOREX'
   | 'CRYPTO'
   | 'FUTURES'
+  | 'COMMODITY'
+  | 'INDEX'
   | 'OTHER'
 
-export type TradeDirection = 'LONG' | 'SHORT'
+export type TradeSide = 'BUY' | 'SELL'
 
 export type TradeStatus = 'OPEN' | 'CLOSED'
 
 export interface RecentTradeItem {
   id: string
-  symbol: string
+  tradeNumber: number
+  instrument: string
   assetClass: AssetClass
-  direction: TradeDirection
+  side: TradeSide
   status: TradeStatus
   strategyId: string | null
   strategyName: string | null
@@ -144,6 +148,7 @@ export interface RecentTradeItem {
   exitPrice: string | null
   quantity: string
   fees: string
+  swapFee: string
   netPnl: string | null
   rMultiple: string | null
   openedAt: string
