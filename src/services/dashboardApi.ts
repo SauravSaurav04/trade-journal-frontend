@@ -26,6 +26,7 @@ const DASHBOARD_RECENT_TRADES_ENDPOINT = '/api/v1/dashboard/recent-trades'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DECIMAL_STRING_PATTERN = /^-?\d+(?:\.\d+)?$/
+const NON_NEGATIVE_SCALE_4_DECIMAL_PATTERN = /^\d+\.\d{4}$/
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
 const VALID_DATE_RANGES = new Set<DashboardDateRange>([
@@ -69,6 +70,13 @@ function isDecimalString(value: unknown): value is string {
 
 function isNullableDecimalString(value: unknown): value is string | null {
   return value === null || isDecimalString(value)
+}
+
+function isNullableNonNegativeScale4DecimalString(value: unknown): value is string | null {
+  return (
+    value === null ||
+    (typeof value === 'string' && NON_NEGATIVE_SCALE_4_DECIMAL_PATTERN.test(value))
+  )
 }
 
 function isNonNegativeInteger(value: unknown): value is number {
@@ -376,6 +384,7 @@ function isRecentTradeItem(value: unknown): value is RecentTradeItem {
     isDecimalString(value.quantity) &&
     isDecimalString(value.fees) &&
     isDecimalString(value.swapFee) &&
+    isNullableNonNegativeScale4DecimalString(value.plannedRisk) &&
     isNullableDecimalString(value.netPnl) &&
     isNullableDecimalString(value.rMultiple) &&
     isNonEmptyString(value.openedAt) &&

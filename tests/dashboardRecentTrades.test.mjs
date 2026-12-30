@@ -107,6 +107,7 @@ function makeTrade(id, overrides = {}) {
     quantity: '50.00000000',
     fees: '2.5000',
     swapFee: '0.0000',
+    plannedRisk: '100.0000',
     netPnl: '222.5000',
     rMultiple: '2.2250',
     openedAt: '2026-12-27T14:35:00Z',
@@ -126,6 +127,7 @@ const SAMPLE_TRADES = [
     exitPrice: null,
     quantity: '100000.00000000',
     swapFee: '-13.5700',
+    plannedRisk: null,
     netPnl: null,
     rMultiple: '1.5000',
     closedAt: null,
@@ -140,6 +142,7 @@ const SAMPLE_TRADES = [
     exitPrice: '195.00000000',
     quantity: '50.00000000',
     swapFee: '17.8900',
+    plannedRisk: '100.0000',
     netPnl: '222.5000',
   }),
   makeTrade('t3', {
@@ -152,6 +155,7 @@ const SAMPLE_TRADES = [
     exitPrice: '99100.50000000',
     quantity: '0.25000000',
     swapFee: '2.3400',
+    plannedRisk: '125.4567',
     netPnl: '-150.0625',
   }),
   makeTrade('t4', {
@@ -163,6 +167,7 @@ const SAMPLE_TRADES = [
     entryPrice: '6010.00000000',
     exitPrice: '6010.00000000',
     quantity: '1.00000000',
+    plannedRisk: '0.0000',
     netPnl: '0.0000',
   }),
   makeTrade('t5', {
@@ -334,7 +339,7 @@ describe('RecentTradesCard component', () => {
     }
   })
 
-  it('maps backend fields accurately, shows tradeNumber, leaves Risk empty, omits swapFee, and distinguishes states/signs', async () => {
+  it('maps backend fields accurately, shows tradeNumber, formats Risk from plannedRisk, omits swapFee, and distinguishes states/signs', async () => {
     const { RecentTradesCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -353,10 +358,12 @@ describe('RecentTradesCard component', () => {
         }),
       )
 
-      // Open SELL Forex trade with null exit & null netPnl (even with rMultiple populated)
+      // Open SELL Forex trade with null exit, null plannedRisk & null netPnl (even with rMultiple populated)
       const openRow = extractRow(html, 't1')
       assert.equal(extractCell(openRow, 'index'), '12')
-      assert.equal(extractCell(openRow, 'risk'), '')
+      assert.equal(extractCell(openRow, 'risk'), '—')
+      assert.match(openRow, /dash-trades__td--muted"\s+data-trade-cell="risk"/)
+      assert.match(openRow, /data-trade-cell="risk"[^>]*aria-label="Unavailable"/)
       assert.equal(extractCell(openRow, 'instrument'), 'EUR/USD')
       assert.match(extractCell(openRow, 'type'), />FOREX</)
       assert.match(extractCell(openRow, 'side'), /dash-trade-badge--sell[^>]*>SELL</)
@@ -369,10 +376,12 @@ describe('RecentTradesCard component', () => {
       assert.doesNotMatch(openRow, /1\.50/)
       assert.doesNotMatch(openRow, /13\.57/)
 
-      // Closed BUY Stock trade with positive P&L
+      // Closed BUY Stock trade with positive plannedRisk & positive P&L
       const winRow = extractRow(html, 't2')
       assert.equal(extractCell(winRow, 'index'), '11')
-      assert.equal(extractCell(winRow, 'risk'), '')
+      assert.equal(extractCell(winRow, 'risk'), '$100.00')
+      assert.doesNotMatch(winRow, /dash-trades__td--muted"\s+data-trade-cell="risk"/)
+      assert.doesNotMatch(winRow, /data-trade-cell="risk"[^>]*aria-label="Unavailable"/)
       assert.match(extractCell(winRow, 'side'), /dash-trade-badge--buy[^>]*>BUY</)
       assert.equal(extractCell(winRow, 'entry'), '190.50')
       assert.equal(extractCell(winRow, 'exit'), '195.00')
@@ -382,9 +391,10 @@ describe('RecentTradesCard component', () => {
       assert.match(extractCell(winRow, 'status'), /dash-trade-badge--closed[^>]*>CLOSED</)
       assert.doesNotMatch(winRow, /17\.89/)
 
-      // Closed SELL Crypto trade with negative P&L & fractional precision
+      // Closed SELL Crypto trade with fractional plannedRisk & negative P&L
       const lossRow = extractRow(html, 't3')
       assert.equal(extractCell(lossRow, 'index'), '10')
+      assert.equal(extractCell(lossRow, 'risk'), '$125.4567')
       assert.equal(extractCell(lossRow, 'entry'), '98,500.25')
       assert.equal(extractCell(lossRow, 'exit'), '99,100.50')
       assert.equal(extractCell(lossRow, 'quantity'), '0.25')
@@ -392,9 +402,12 @@ describe('RecentTradesCard component', () => {
       assert.match(lossRow, /dash-trades__pnl--negative/)
       assert.doesNotMatch(lossRow, /2\.34/)
 
-      // Closed BUY Futures trade with zero P&L
+      // Closed BUY Futures trade with zero plannedRisk & zero P&L
       const zeroRow = extractRow(html, 't4')
       assert.equal(extractCell(zeroRow, 'index'), '9')
+      assert.equal(extractCell(zeroRow, 'risk'), '$0.00')
+      assert.doesNotMatch(zeroRow, /dash-trades__td--muted"\s+data-trade-cell="risk"/)
+      assert.doesNotMatch(zeroRow, /data-trade-cell="risk"[^>]*aria-label="Unavailable"/)
       assert.equal(extractCell(zeroRow, 'pnl'), '$0.00')
       assert.match(zeroRow, /dash-trades__pnl--neutral/)
 
@@ -409,7 +422,7 @@ describe('RecentTradesCard component', () => {
     }
   })
 
-  it('preserves precision beyond Number.MAX_SAFE_INTEGER without float loss', async () => {
+  it('prefers RecentTradesResponse.currency and preserves precision beyond Number.MAX_SAFE_INTEGER without float loss', async () => {
     const { RecentTradesCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -421,17 +434,27 @@ describe('RecentTradesCard component', () => {
               currency: 'EUR',
               trades: [
                 makeTrade('big', {
+                  plannedRisk: '9007199254740993.1234',
                   netPnl: '9007199254740993.1234',
+                }),
+                makeTrade('zero-eur', {
+                  plannedRisk: '0.0000',
+                  netPnl: '0.0000',
                 }),
               ],
             },
             error: null,
           },
-          currency: 'EUR',
+          currency: 'USD',
           selectedAccountId: ACCOUNT_EUR_ID,
         }),
       )
-      assert.match(html, /\+€9,007,199,254,740,993\.1234/)
+      const bigRow = extractRow(html, 'big')
+      assert.equal(extractCell(bigRow, 'risk'), '€9,007,199,254,740,993.1234')
+      assert.equal(extractCell(bigRow, 'pnl'), '+€9,007,199,254,740,993.1234')
+
+      const zeroEurRow = extractRow(html, 'zero-eur')
+      assert.equal(extractCell(zeroEurRow, 'risk'), '€0.00')
     } finally {
       await close()
     }

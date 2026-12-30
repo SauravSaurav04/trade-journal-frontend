@@ -230,6 +230,7 @@ const SAMPLE_RECENT_TRADES_RESPONSE = {
       quantity: '100.00000000',
       fees: '2.5000',
       swapFee: '0.0000',
+      plannedRisk: '100.0000',
       netPnl: '547.5000',
       rMultiple: '2.1900',
       openedAt: '2026-12-20T14:30:00Z',
@@ -249,6 +250,7 @@ const SAMPLE_RECENT_TRADES_RESPONSE = {
       quantity: '0.25000000',
       fees: '12.0000',
       swapFee: '-1.2500',
+      plannedRisk: null,
       netPnl: null,
       rMultiple: null,
       openedAt: '2026-12-28T09:00:00Z',
@@ -968,6 +970,7 @@ describe('dashboardApi', () => {
       assert.equal(openTrade.instrument, 'BTCUSD')
       assert.equal(openTrade.side, 'SELL')
       assert.equal(openTrade.swapFee, '-1.2500')
+      assert.equal(openTrade.plannedRisk, null)
     } finally {
       await close()
     }
@@ -1026,6 +1029,43 @@ describe('dashboardApi', () => {
         { ...baseTrade, swapFee: 1.25 },
         { ...baseTrade, swapFee: null },
         { ...baseTrade, swapFee: 'invalid' },
+      ]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, { ...SAMPLE_RECENT_TRADES_RESPONSE, trades: [badTrade] })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
+
+      // Recent trades: plannedRisk accepts valid non-negative scale-4 decimal strings and explicit null
+      for (const plannedRisk of ['100.0000', '125.4567', '0.0000', null]) {
+        globalThis.fetch = async () =>
+          createJsonResponse(200, {
+            ...SAMPLE_RECENT_TRADES_RESPONSE,
+            trades: [{ ...baseTrade, plannedRisk }],
+          })
+        const res = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+        assert.equal(res.ok, true)
+        assert.equal(res.data.trades[0].plannedRisk, plannedRisk)
+      }
+
+      // Recent trades: negative, numeric, malformed, wrong-scale, or missing plannedRisk rejected
+      const { plannedRisk: _omittedPlannedRisk, ...tradeWithoutPlannedRisk } = baseTrade
+      for (const badTrade of [
+        tradeWithoutPlannedRisk,
+        { ...baseTrade, plannedRisk: '-10.0000' },
+        { ...baseTrade, plannedRisk: '-0.0000' },
+        { ...baseTrade, plannedRisk: '+10.0000' },
+        { ...baseTrade, plannedRisk: '100' },
+        { ...baseTrade, plannedRisk: '100.00' },
+        { ...baseTrade, plannedRisk: '100.00000' },
+        { ...baseTrade, plannedRisk: 'abc' },
+        { ...baseTrade, plannedRisk: '' },
+        { ...baseTrade, plannedRisk: ' 100.0000' },
+        { ...baseTrade, plannedRisk: '.0000' },
+        { ...baseTrade, plannedRisk: '100.' },
+        { ...baseTrade, plannedRisk: 100 },
+        { ...baseTrade, plannedRisk: 0 },
       ]) {
         globalThis.fetch = async () =>
           createJsonResponse(200, { ...SAMPLE_RECENT_TRADES_RESPONSE, trades: [badTrade] })

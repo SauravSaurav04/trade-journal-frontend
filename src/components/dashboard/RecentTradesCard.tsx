@@ -12,6 +12,7 @@ import {
   getDecimalSign,
   KPI_UNAVAILABLE,
 } from '../../utils/dashboardFormat.ts'
+import { formatCurrencyBalance } from '../../utils/pnlCurveLayout.ts'
 
 export interface RecentTradesCardProps {
   recentTrades: ResourceState<RecentTradesResponse>
@@ -118,9 +119,11 @@ function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
   const entryText = formatRatioDecimal(trade.entryPrice, 2)
   const exitText = formatRatioDecimal(trade.exitPrice, 2)
   const quantityText = formatRatioDecimal(trade.quantity, 0)
+  const riskText = formatCurrencyBalance(trade.plannedRisk, currency)
   const pnlText = formatCurrencyDecimal(trade.netPnl, currency)
 
   const exitUnavailable = exitText === KPI_UNAVAILABLE
+  const riskUnavailable = riskText === KPI_UNAVAILABLE
   const pnlUnavailable = pnlText === KPI_UNAVAILABLE
 
   return (
@@ -161,8 +164,15 @@ function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
         {quantityText}
       </td>
 
-      {/* Risk column intentionally left empty (never calculated or derived) */}
-      <td className="dash-trades__td dash-trades__td--empty" data-trade-cell="risk" />
+      <td
+        className={`dash-trades__td dash-trades__td--num${
+          riskUnavailable ? ' dash-trades__td--muted' : ''
+        }`}
+        data-trade-cell="risk"
+        aria-label={riskUnavailable ? 'Unavailable' : undefined}
+      >
+        {riskText}
+      </td>
 
       <td
         className={`dash-trades__td dash-trades__td--num dash-trades__pnl ${getPnlToneClass(
@@ -190,7 +200,7 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
 }) => {
   const titleId = useId()
   const { status, data } = resolveCardStatus(recentTrades, selectedAccountId)
-  const resolvedCurrency = currency ?? data?.currency ?? null
+  const resolvedCurrency = data?.currency ?? currency ?? null
   const isLoading = status === 'loading'
   const visibleTrades = status === 'ready' && data ? data.trades.slice(0, MAX_RECENT_TRADES) : []
 
@@ -222,13 +232,11 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
                 <tr key={rowIndex} className="dash-trades__skeleton-row">
                   {TABLE_COLUMNS.map((column) => (
                     <td key={column} className="dash-trades__td">
-                      {column === 'Risk' ? null : (
-                        <div
-                          className={`dash-trades__skeleton-bar${
-                            column === '#' ? ' dash-trades__skeleton-bar--compact' : ''
-                          }`}
-                        />
-                      )}
+                      <div
+                        className={`dash-trades__skeleton-bar${
+                          column === '#' ? ' dash-trades__skeleton-bar--compact' : ''
+                        }`}
+                      />
                     </td>
                   ))}
                 </tr>

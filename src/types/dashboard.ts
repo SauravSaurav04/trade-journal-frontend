@@ -149,6 +149,7 @@ export interface RecentTradeItem {
   quantity: string
   fees: string
   swapFee: string
+  plannedRisk: string | null
   netPnl: string | null
   rMultiple: string | null
   openedAt: string
