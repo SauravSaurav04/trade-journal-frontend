@@ -2324,50 +2324,221 @@
 }
 
 /* Responsive Breakpoints */
-@media (min-width: 1201px) and (min-height: 880px) {
+@media (min-width: 1201px) {
   .dash-content {
-    padding: 0.85rem var(--space-8) 1rem;
-    gap: 0.8rem;
+    padding: clamp(0.62rem, 1svh, 0.9rem) var(--space-8) clamp(0.72rem, 1.3svh, 1.05rem);
+    gap: clamp(0.62rem, 1svh, 0.85rem);
   }
 
-  .dash-kpi-grid,
-  .dash-row {
-    gap: 0.8rem;
+  .dash-kpi-grid {
+    flex: 0.25 0 auto;
+    max-height: 118px;
+    gap: clamp(0.62rem, 1svh, 0.85rem);
   }
 
   .dash-kpi-card {
-    padding: 0.78rem 1.05rem;
-    gap: 0.38rem;
+    padding: clamp(0.62rem, 1.05svh, 0.9rem) 1.05rem;
+    gap: clamp(0.28rem, 0.55svh, 0.45rem);
+  }
+
+  .dash-row {
+    gap: clamp(0.62rem, 1svh, 0.85rem);
+  }
+
+  .dash-row--primary {
+    flex: 1.35 0 auto;
+  }
+
+  .dash-row--secondary {
+    flex: 0.9 0 auto;
   }
 
   .dash-pnl-card,
   .dash-perf-card {
-    padding: 0.85rem 1rem;
-    gap: 0.5rem;
+    height: 100%;
+    padding: clamp(0.66rem, 1.15svh, 0.95rem) 1.05rem;
+    gap: clamp(0.38rem, 0.75svh, 0.6rem);
+  }
+
+  .dash-pnl-chart {
+    flex: 1 1 auto;
+    min-height: 168px;
   }
 
   .dash-pnl-chart__svg {
-    max-height: 224px;
+    width: 100%;
+    height: 100%;
+    min-height: 164px;
+    max-height: 300px;
+  }
+
+  .dash-perf-card__body {
+    gap: 0.42rem;
+  }
+
+  .dash-perf-list:first-child {
+    flex: 1 1 auto;
+    justify-content: space-between;
   }
 
   .dash-perf-row {
-    padding: 0.32rem 0;
+    flex: 1 1 auto;
+    align-items: center;
+    padding: 0.2rem 0;
+  }
+
+  .dash-perf-list--secondary {
+    flex: 0 0 auto;
+    padding-top: 0.42rem;
+  }
+
+  .dash-perf-row--compact {
+    flex: 0 0 auto;
+    padding: 0.22rem 0;
   }
 
   .dash-outcomes-card,
   .dash-trades-card {
-    padding: 0.82rem 1rem;
-    gap: 0.5rem;
+    height: 100%;
+    padding: clamp(0.65rem, 1.05svh, 0.92rem) 1.05rem;
+    gap: clamp(0.38rem, 0.7svh, 0.58rem);
   }
 
-  .dash-outcomes-donut {
-    width: 126px;
-    height: 126px;
+  .dash-outcomes-visual {
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.75rem, 1.25svh, 1.1rem);
+    padding: 0.15rem 0;
   }
 
-  .dash-trades__th,
+  .dash-outcomes-donut,
+  .dash-outcomes-card__skeleton-donut {
+    width: clamp(114px, 14.8svh, 134px);
+    height: clamp(114px, 14.8svh, 134px);
+  }
+
+  .dash-outcomes-donut__center {
+    padding: 0 clamp(14px, 1.9svh, 18px);
+  }
+
+  .dash-outcomes-donut__center-value {
+    font-size: clamp(1.16rem, 1.55svh, 1.34rem);
+  }
+
+  .dash-outcomes-donut__center-label {
+    font-size: clamp(0.58rem, 0.74svh, 0.65rem);
+  }
+
+  .dash-outcomes-legend {
+    gap: clamp(0.24rem, 0.48svh, 0.42rem);
+  }
+
+  .dash-outcomes-legend__item {
+    padding: clamp(0.22rem, 0.44svh, 0.36rem) 0.52rem;
+  }
+
+  .dash-outcomes-legend__swatch {
+    width: 10px;
+    height: 10px;
+  }
+
+  .dash-outcomes-legend__label {
+    font-size: clamp(0.76rem, 0.98svh, 0.84rem);
+  }
+
+  .dash-outcomes-legend__count {
+    font-size: clamp(0.82rem, 1.05svh, 0.9rem);
+  }
+
+  .dash-outcomes-legend__percent {
+    min-width: 50px;
+    font-size: clamp(0.72rem, 0.9svh, 0.78rem);
+  }
+
+  .dash-outcomes-stats {
+    gap: clamp(0.32rem, 0.55svh, 0.48rem) 0.68rem;
+    padding: clamp(0.45rem, 0.85svh, 0.72rem) 0.62rem;
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--color-border-subtle);
+  }
+
+  .dash-outcomes-stat:nth-child(even) {
+    padding-left: 0.52rem;
+  }
+
+  .dash-outcomes-stat__label {
+    font-size: clamp(0.67rem, 0.82svh, 0.72rem);
+  }
+
+  .dash-outcomes-stat__value {
+    font-size: clamp(0.72rem, 0.9svh, 0.76rem);
+  }
+
+  .dash-trades-scroll {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dash-trades-table {
+    flex: 1 0 auto;
+    height: 100%;
+  }
+
+  .dash-trades-table thead tr {
+    height: 1px;
+  }
+
+  .dash-trades__th {
+    padding: clamp(0.28rem, 0.5svh, 0.42rem) 0.25rem clamp(0.36rem, 0.62svh, 0.54rem);
+    vertical-align: bottom;
+  }
+
   .dash-trades__td {
-    padding: 0.38rem 0.3rem;
+    padding: clamp(0.3rem, 0.55svh, 0.46rem) 0.25rem;
+    vertical-align: middle;
+  }
+}
+
+@media (min-width: 1480px) {
+  .dash-outcomes-stats {
+    gap: clamp(0.36rem, 0.58svh, 0.5rem) 0.88rem;
+    padding: clamp(0.5rem, 0.88svh, 0.74rem) 0.8rem;
+  }
+
+  .dash-outcomes-stat__label {
+    font-size: clamp(0.69rem, 0.85svh, 0.73rem);
+  }
+
+  .dash-outcomes-stat__value {
+    font-size: clamp(0.75rem, 0.94svh, 0.81rem);
+  }
+}
+
+@media (min-width: 1401px) {
+  .dash-trades-table {
+    font-size: 0.79rem;
+  }
+
+  .dash-trades__th {
+    font-size: 0.65rem;
+    padding: clamp(0.3rem, 0.52svh, 0.44rem) 0.32rem clamp(0.38rem, 0.64svh, 0.58rem);
+  }
+
+  .dash-trades__td {
+    padding: clamp(0.32rem, 0.58svh, 0.48rem) 0.32rem;
+  }
+}
+
+@media (min-width: 1201px) and (min-height: 1020px) {
+  .dash-row--primary {
+    flex: 0 1 390px;
+  }
+
+  .dash-row--secondary {
+    flex: 0 1 350px;
   }
 }
 
