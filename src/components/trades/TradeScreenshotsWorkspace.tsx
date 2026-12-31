@@ -6,13 +6,17 @@ import {
   type ScreenshotPreviewSnapshot,
 } from '../../services/screenshotPreviewManager.ts'
 import {
-  SCREENSHOT_TIMEFRAMES,
   type ScreenshotCategory,
   type ScreenshotTimeframe,
   type ScreenshotUploadProgress,
   type TradeScreenshotItem,
   type TradeScreenshotListResponse,
 } from '../../types/screenshots.ts'
+import {
+  buildSectionNavigationList,
+  resolveAdjacentScreenshotId,
+  resolveIdAfterDelete,
+} from '../../utils/screenshotNavigation.ts'
 import {
   extractClipboardImages,
   validateScreenshotBatch,
@@ -445,7 +449,9 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
     }
 
     if (lightboxId === target.id) {
-      setLightboxId(null)
+      const currentNavList = buildSectionNavigationList(screenshots, target.category)
+      const nextId = resolveIdAfterDelete(currentNavList, target.id)
+      setLightboxId(nextId)
     }
     setPendingDelete(null)
     setDeleteError(null)
@@ -456,6 +462,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
   }, [
     pendingDelete,
     tradeId,
+    screenshots,
     entryCounts,
     exitCounts,
     entryTotal,
@@ -469,37 +476,50 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
     [lightboxId, screenshots],
   )
 
-  const lightboxSiblings = useMemo(() => {
+  const lightboxNavigationList = useMemo(() => {
     if (!activeLightboxScreenshot) return []
-    return screenshots
-      .filter(
-        (s) =>
-          s.category === activeLightboxScreenshot.category &&
-          s.timeframe === activeLightboxScreenshot.timeframe,
-      )
-      .sort((a, b) => {
-        const tfDiff =
-          SCREENSHOT_TIMEFRAMES.indexOf(a.timeframe) - SCREENSHOT_TIMEFRAMES.indexOf(b.timeframe)
-        return tfDiff !== 0 ? tfDiff : a.createdAt.localeCompare(b.createdAt)
-      })
+    return buildSectionNavigationList(screenshots, activeLightboxScreenshot.category)
   }, [activeLightboxScreenshot, screenshots])
 
   const lightboxIndex = activeLightboxScreenshot
-    ? lightboxSiblings.findIndex((s) => s.id === activeLightboxScreenshot.id)
+    ? lightboxNavigationList.findIndex((s) => s.id === activeLightboxScreenshot.id)
     : -1
 
-  const handleOpenScreenshot = useCallback(
-    (shot: TradeScreenshotItem) => {
-      setLightboxId(shot.id)
-      if (
-        !previewState.urls[shot.id] &&
-        !previewState.loading[shot.id] &&
-        !previewState.errors[shot.id]
-      ) {
-        previewManagerRef.current?.ensureLoaded(tradeId, [shot.id])
-      }
+  // Ensure the currently displayed full-screen screenshot has a preview fetch
+  // when navigating across timeframes (even rapidly), without duplicating requests.
+  useEffect(() => {
+    if (!activeLightboxScreenshot) return
+    const id = activeLightboxScreenshot.id
+    if (
+      !previewState.urls[id] &&
+      !previewState.loading[id] &&
+      !previewState.errors[id]
+    ) {
+      previewManagerRef.current?.ensureLoaded(tradeId, [id])
+    }
+  }, [
+    tradeId,
+    activeLightboxScreenshot,
+    previewState.urls,
+    previewState.loading,
+    previewState.errors,
+  ])
+
+  const handleOpenScreenshot = useCallback((shot: TradeScreenshotItem) => {
+    setLightboxId(shot.id)
+  }, [])
+
+  const handleNavigateLightbox = useCallback(
+    (direction: 'prev' | 'next') => {
+      setLightboxId((currentId) => {
+        if (!currentId) return currentId
+        const currentShot = screenshots.find((s) => s.id === currentId)
+        if (!currentShot) return null
+        const navList = buildSectionNavigationList(screenshots, currentShot.category)
+        return resolveAdjacentScreenshotId(navList, currentId, direction) ?? currentId
+      })
     },
-    [tradeId, previewState.urls, previewState.loading, previewState.errors],
+    [screenshots],
   )
 
   const handleRetryPreview = useCallback(
@@ -622,19 +642,11 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
           isLoading={Boolean(previewState.loading[activeLightboxScreenshot.id])}
           hasError={Boolean(previewState.errors[activeLightboxScreenshot.id])}
           currentIndex={Math.max(0, lightboxIndex)}
-          totalCount={lightboxSiblings.length}
+          totalCount={lightboxNavigationList.length}
+          suspendKeyboard={Boolean(pendingDelete)}
           onClose={() => setLightboxId(null)}
-          onPrev={() => {
-            if (lightboxSiblings.length < 2) return
-            const prevIdx =
-              (lightboxIndex - 1 + lightboxSiblings.length) % lightboxSiblings.length
-            handleOpenScreenshot(lightboxSiblings[prevIdx])
-          }}
-          onNext={() => {
-            if (lightboxSiblings.length < 2) return
-            const nextIdx = (lightboxIndex + 1) % lightboxSiblings.length
-            handleOpenScreenshot(lightboxSiblings[nextIdx])
-          }}
+          onPrev={() => handleNavigateLightbox('prev')}
+          onNext={() => handleNavigateLightbox('next')}
           onDownload={(shot) => void handleDownloadSingle(shot)}
           onDelete={(shot) => {
             setDeleteError(null)
