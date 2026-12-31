@@ -1,26 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AuthRoute } from '../types/auth.ts'
-
-const ROUTE_PATHS: Record<AuthRoute, string> = {
-  landing: '/',
-  login: '/login',
-  signup: '/signup',
-}
-
-function resolveRoute(pathname: string): AuthRoute {
-  const normalized = pathname.replace(/\/+$/, '') || '/'
-  if (normalized === '/login') {
-    return 'login'
-  }
-  if (normalized === '/signup') {
-    return 'signup'
-  }
-  return 'landing'
-}
+import { normalizePathname, ROUTE_PATHS, resolveRoute } from '../utils/authRoute.ts'
 
 /**
  * Lightweight History API router for the existing SPA setup (no extra dependency).
- * Supports direct URL entry, browser refresh, push navigation, and back/forward buttons.
+ * Supports direct URL entry, browser refresh, push/replace navigation, and back/forward buttons.
  */
 export function useAuthRoute() {
   const [route, setRoute] = useState<AuthRoute>(() => resolveRoute(window.location.pathname))
@@ -38,7 +22,7 @@ export function useAuthRoute() {
 
   const navigate = useCallback((nextRoute: AuthRoute, options?: { replace?: boolean }) => {
     const targetPath = ROUTE_PATHS[nextRoute]
-    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/'
+    const currentPath = normalizePathname(window.location.pathname)
 
     if (currentPath !== targetPath) {
       if (options?.replace) {
@@ -53,6 +37,7 @@ export function useAuthRoute() {
 
   const openLogin = useCallback(() => navigate('login'), [navigate])
   const openSignup = useCallback(() => navigate('signup'), [navigate])
+  const openDashboard = useCallback(() => navigate('dashboard'), [navigate])
   const closeAuth = useCallback(() => navigate('landing'), [navigate])
 
   return {
@@ -60,6 +45,7 @@ export function useAuthRoute() {
     navigate,
     openLogin,
     openSignup,
+    openDashboard,
     closeAuth,
   }
 }

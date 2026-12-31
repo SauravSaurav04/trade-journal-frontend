@@ -1,4 +1,4 @@
-export type AuthRoute = 'landing' | 'login' | 'signup'
+export type AuthRoute = 'landing' | 'login' | 'signup' | 'dashboard'
 
 export interface LoginFormValues {
   email: string
@@ -63,19 +63,9 @@ export interface AuthState {
   restorationError: string | null
 }
 
-export interface ApiFieldError {
-  field: string
-  message: string
-}
+import type { ApiErrorResponse, ApiFieldError } from './api.ts'
 
-export interface ApiErrorResponse {
-  timestamp?: string
-  status?: number
-  error?: string
-  message?: string
-  path?: string
-  fieldErrors?: ApiFieldError[]
-}
+export type { ApiErrorResponse, ApiFieldError }
 
 export interface AuthResult<
   T = void,

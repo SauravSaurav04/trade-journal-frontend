@@ -4,6 +4,7 @@ import './styles/variables.css'
 import './styles/global.css'
 import './styles/landing.css'
 import './styles/auth.css'
+import './styles/dashboard.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
