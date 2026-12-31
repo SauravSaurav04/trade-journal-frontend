@@ -190,6 +190,8 @@ function getDefaultErrorMessage(status: number, retryAfterSeconds?: number): str
       return 'The requested resource could not be found.'
     case 409:
       return 'The request conflicted with the current state of the resource.'
+    case 413:
+      return 'The uploaded file exceeds the maximum allowed size.'
     case 429:
       if (retryAfterSeconds !== undefined) {
         return `Too many requests. Please try again in ${retryAfterSeconds} ${
@@ -211,6 +213,7 @@ function mapStatusToErrorCode(status: number): ApiErrorCode {
   if (status === 403) return 'FORBIDDEN'
   if (status === 404) return 'NOT_FOUND'
   if (status === 409) return 'CONFLICT'
+  if (status === 413) return 'PAYLOAD_TOO_LARGE'
   if (status === 429) return 'RATE_LIMITED'
   if (status >= 500) return 'SERVER_ERROR'
   return 'UNKNOWN'
@@ -347,7 +350,7 @@ function buildHeaders(
 }
 
 async function executeRequest<T>(
-  method: 'GET' | 'PATCH',
+  method: 'GET' | 'PATCH' | 'DELETE',
   path: string,
   body: unknown,
   options: ApiGetOptions<T>,
@@ -614,7 +617,20 @@ async function executeGetBlob(
     )
   }
 
-  const blob = await response.blob()
+  let blob: Blob
+  try {
+    blob = await response.blob()
+  } catch (error) {
+    if (options.signal?.aborted || isAbortError(error)) {
+      return buildAbortedResult()
+    }
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'Unable to read the response from the server. Please check your connection and try again.',
+    }
+  }
+
   return {
     ok: true,
     status: response.status,
@@ -623,6 +639,190 @@ async function executeGetBlob(
       filename: parseContentDispositionFilename(response.headers.get('Content-Disposition')),
       contentType: response.headers.get('Content-Type'),
     },
+  }
+}
+
+async function executePostMultipart<T>(
+  path: string,
+  formData: FormData,
+  options: ApiGetOptions<T> & { onProgress?: (percent: number) => void },
+  hasRetried: boolean,
+): Promise<ApiResult<T>> {
+  const rawBaseUrl = getRawApiBaseUrl()
+  const baseUrl = normalizeBaseUrl(rawBaseUrl)
+
+  if (!baseUrl) {
+    const hasConfiguredValue = Boolean(rawBaseUrl?.trim())
+    return {
+      ok: false,
+      code: 'NOT_CONFIGURED',
+      message: hasConfiguredValue
+        ? 'API request failed due to an invalid server configuration.'
+        : 'API request failed because the backend API is not configured yet.',
+    }
+  }
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const includeAuth = options.includeAuth !== false
+  const canRetryOnUnauthorized =
+    options.retryOnUnauthorized !== false &&
+    includeAuth &&
+    !hasRetried &&
+    !isRefreshPath(normalizedPath)
+
+  const requestStartRevision = authSession.getRevision()
+
+  if (options.signal?.aborted) {
+    return buildAbortedResult()
+  }
+
+  const result = await new Promise<{
+    kind: 'response'
+    status: number
+    responseText: string
+    retryAfter: string | null
+  } | { kind: 'aborted' } | { kind: 'network' }>((resolve) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${baseUrl}${normalizedPath}`, true)
+    xhr.withCredentials = true
+
+    const headers = buildHeaders(options.headers, includeAuth)
+    for (const [key, value] of Object.entries(headers)) {
+      if (key.toLowerCase() === 'content-type') {
+        continue
+      }
+      xhr.setRequestHeader(key, value)
+    }
+
+    const onAbort = () => {
+      xhr.abort()
+    }
+    if (options.signal) {
+      options.signal.addEventListener('abort', onAbort, { once: true })
+    }
+
+    const cleanup = () => {
+      if (options.signal) {
+        options.signal.removeEventListener('abort', onAbort)
+      }
+    }
+
+    if (options.onProgress && xhr.upload) {
+      xhr.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const pct = Math.min(100, Math.max(0, Math.round((event.loaded / event.total) * 100)))
+          options.onProgress?.(pct)
+        }
+      })
+    }
+
+    xhr.addEventListener('load', () => {
+      cleanup()
+      resolve({
+        kind: 'response',
+        status: xhr.status,
+        responseText: typeof xhr.responseText === 'string' ? xhr.responseText : '',
+        retryAfter: xhr.getResponseHeader('Retry-After'),
+      })
+    })
+
+    xhr.addEventListener('error', () => {
+      cleanup()
+      resolve({ kind: 'network' })
+    })
+
+    xhr.addEventListener('abort', () => {
+      cleanup()
+      resolve({ kind: 'aborted' })
+    })
+
+    xhr.send(formData)
+  })
+
+  if (result.kind === 'aborted') {
+    return buildAbortedResult()
+  }
+  if (result.kind === 'network') {
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'Unable to reach the server. Please check your connection and try again.',
+    }
+  }
+
+  let parsedOk = true
+  let parsedValue: unknown = null
+  if (result.responseText.trim()) {
+    try {
+      parsedValue = JSON.parse(result.responseText) as unknown
+    } catch {
+      parsedOk = false
+    }
+  }
+
+  if (result.status === 401) {
+    const originalError = buildHttpErrorResult(
+      401,
+      parsedOk ? parsedValue : null,
+      result.retryAfter,
+    )
+    if (!canRetryOnUnauthorized || !refreshHandler) {
+      return originalError
+    }
+    if (options.signal?.aborted) {
+      return buildAbortedResult()
+    }
+    if (authSession.getRevision() !== requestStartRevision) {
+      return originalError
+    }
+    const refreshResult = await refreshHandler()
+    if (options.signal?.aborted) {
+      return buildAbortedResult()
+    }
+    if (refreshResult.ok && refreshResult.data) {
+      const currentState = authSession.getState()
+      if (
+        currentState.isAuthenticated &&
+        currentState.accessToken === refreshResult.data.accessToken
+      ) {
+        return executePostMultipart<T>(normalizedPath, formData, options, true)
+      }
+      return originalError
+    }
+    return buildRefreshFailureResult(refreshResult, originalError)
+  }
+
+  if (result.status < 200 || result.status >= 300) {
+    return buildHttpErrorResult(
+      result.status,
+      parsedOk ? parsedValue : null,
+      result.retryAfter,
+    )
+  }
+
+  if (result.status === 204) {
+    return {
+      ok: true,
+      status: 204,
+      data: undefined as T,
+    }
+  }
+
+  if (!parsedOk || (options.validate && !options.validate(parsedValue))) {
+    return {
+      ok: false,
+      code: 'INVALID_RESPONSE',
+      status: result.status,
+      message:
+        options.invalidResponseMessage ??
+        'Received an unexpected response from the server. Please try again later.',
+    }
+  }
+
+  return {
+    ok: true,
+    status: result.status,
+    data: parsedValue as T,
   }
 }
 
@@ -637,6 +837,18 @@ export const apiClient = {
 
   patch<T>(path: string, body: unknown, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
     return executeRequest<T>('PATCH', path, body, options, false)
+  },
+
+  delete<T = void>(path: string, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
+    return executeRequest<T>('DELETE', path, undefined, options, false)
+  },
+
+  postMultipart<T>(
+    path: string,
+    formData: FormData,
+    options: ApiGetOptions<T> & { onProgress?: (percent: number) => void } = {},
+  ): Promise<ApiResult<T>> {
+    return executePostMultipart<T>(path, formData, options, false)
   },
 
   getBlob(

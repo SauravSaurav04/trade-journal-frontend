@@ -4,6 +4,7 @@ import {
   type AppWorkspaceRoute,
 } from '../components/dashboard/DashboardSidebar.tsx'
 import { TradeDetailsOverview } from '../components/trades/TradeDetailsOverview.tsx'
+import { TradeScreenshotsWorkspace } from '../components/trades/TradeScreenshotsWorkspace.tsx'
 import { tradesApi } from '../services/tradesApi.ts'
 import type { UserResponse } from '../types/auth.ts'
 import type { TradeDetailResponse } from '../types/trades.ts'
@@ -24,6 +25,7 @@ export interface TradeDetailsPageProps {
     status: 'loading' | 'ready' | 'not-found' | 'error'
     trade?: TradeDetailResponse | null
     error?: string | null
+    activeTab?: 'overview' | 'screenshots'
   }
 }
 
@@ -96,6 +98,10 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
     initialState?.error ?? (isInvalidId ? 'The requested trade ID is invalid.' : null),
   )
   const [reloadNonce, setReloadNonce] = useState(0)
+  const [activeTab, setActiveTab] = useState<'overview' | 'screenshots'>(
+    initialState?.activeTab ?? 'overview',
+  )
+  const [screenshotTotal, setScreenshotTotal] = useState<number | null>(null)
   const requestSeqRef = useRef(0)
 
   useEffect(() => {
@@ -304,13 +310,14 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
             </div>
           )}
 
-          {/* Tabs (Overview active, Screenshots & Analysis visual-only) */}
+          {/* Tabs */}
           <div className="td-tabs" role="tablist" aria-label="Trade details sections">
             <button
               type="button"
               role="tab"
-              aria-selected="true"
-              className="td-tab td-tab--active"
+              aria-selected={activeTab === 'overview'}
+              className={`td-tab${activeTab === 'overview' ? ' td-tab--active' : ''}`}
+              onClick={() => setActiveTab('overview')}
             >
               <span className="td-tab__icon">{OverviewTabIcon}</span>
               <span>Overview</span>
@@ -318,14 +325,16 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
             <button
               type="button"
               role="tab"
-              aria-selected="false"
-              aria-disabled="true"
-              disabled
-              className="td-tab td-tab--disabled"
-              title="Screenshots & Analysis will be available in an upcoming step"
+              aria-selected={activeTab === 'screenshots'}
+              className={`td-tab${activeTab === 'screenshots' ? ' td-tab--active' : ''}`}
+              disabled={!activeTrade && effectiveStatus !== 'ready'}
+              onClick={() => setActiveTab('screenshots')}
             >
               <span className="td-tab__icon">{GalleryTabIcon}</span>
               <span>Screenshots &amp; Analysis</span>
+              {screenshotTotal !== null && screenshotTotal > 0 && (
+                <span className="td-tab__count">{screenshotTotal}</span>
+              )}
             </button>
           </div>
 
@@ -384,8 +393,19 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
             </section>
           )}
 
-          {effectiveStatus === 'ready' && activeTrade && (
+          {effectiveStatus === 'ready' && activeTrade && activeTab === 'overview' && (
             <TradeDetailsOverview trade={activeTrade} timezone={timezone} />
+          )}
+
+          {effectiveStatus === 'ready' && activeTrade && activeTab === 'screenshots' && (
+            <TradeScreenshotsWorkspace
+              tradeId={activeTrade.id}
+              tradeNumber={activeTrade.tradeNumber}
+              instrument={activeTrade.instrument}
+              onCountsChange={({ entryTotal, exitTotal }) =>
+                setScreenshotTotal(entryTotal + exitTotal)
+              }
+            />
           )}
         </main>
       </div>
