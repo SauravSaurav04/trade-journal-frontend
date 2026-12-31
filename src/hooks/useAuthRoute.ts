@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AuthRoute } from '../types/auth.ts'
-import { normalizePathname, ROUTE_PATHS, resolveRoute } from '../utils/authRoute.ts'
+import {
+  buildTradeDetailsPath,
+  normalizePathname,
+  ROUTE_PATHS,
+  resolveRouteMatch,
+  type RouteMatch,
+} from '../utils/authRoute.ts'
 
 /**
  * Lightweight History API router for the existing SPA setup (no extra dependency).
- * Supports direct URL entry, browser refresh, push/replace navigation, and back/forward buttons.
+ * Supports direct URL entry, browser refresh, push/replace navigation, dynamic
+ * /trades/:tradeId routes, and back/forward buttons.
  */
 export function useAuthRoute() {
-  const [route, setRoute] = useState<AuthRoute>(() => resolveRoute(window.location.pathname))
+  const [match, setMatch] = useState<RouteMatch>(() =>
+    resolveRouteMatch(window.location.pathname),
+  )
 
   useEffect(() => {
     const handlePopState = () => {
-      setRoute(resolveRoute(window.location.pathname))
+      setMatch(resolveRouteMatch(window.location.pathname))
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -20,20 +29,41 @@ export function useAuthRoute() {
     }
   }, [])
 
-  const navigate = useCallback((nextRoute: AuthRoute, options?: { replace?: boolean }) => {
-    const targetPath = ROUTE_PATHS[nextRoute]
-    const currentPath = normalizePathname(window.location.pathname)
+  const navigate = useCallback(
+    (nextRoute: Exclude<AuthRoute, 'trade-details'>, options?: { replace?: boolean }) => {
+      const targetPath = ROUTE_PATHS[nextRoute]
+      const currentPath = normalizePathname(window.location.pathname)
 
-    if (currentPath !== targetPath) {
-      if (options?.replace) {
-        window.history.replaceState({ authRoute: nextRoute }, '', targetPath)
-      } else {
-        window.history.pushState({ authRoute: nextRoute }, '', targetPath)
+      if (currentPath !== targetPath) {
+        if (options?.replace) {
+          window.history.replaceState({ authRoute: nextRoute }, '', targetPath)
+        } else {
+          window.history.pushState({ authRoute: nextRoute }, '', targetPath)
+        }
       }
-    }
 
-    setRoute(nextRoute)
-  }, [])
+      setMatch({ route: nextRoute, tradeId: null })
+    },
+    [],
+  )
+
+  const navigateToTradeDetails = useCallback(
+    (tradeId: string, options?: { replace?: boolean }) => {
+      const targetPath = buildTradeDetailsPath(tradeId)
+      const currentPath = normalizePathname(window.location.pathname)
+
+      if (currentPath !== targetPath) {
+        if (options?.replace) {
+          window.history.replaceState({ authRoute: 'trade-details', tradeId }, '', targetPath)
+        } else {
+          window.history.pushState({ authRoute: 'trade-details', tradeId }, '', targetPath)
+        }
+      }
+
+      setMatch({ route: 'trade-details', tradeId })
+    },
+    [],
+  )
 
   const openLogin = useCallback(() => navigate('login'), [navigate])
   const openSignup = useCallback(() => navigate('signup'), [navigate])
@@ -42,8 +72,10 @@ export function useAuthRoute() {
   const closeAuth = useCallback(() => navigate('landing'), [navigate])
 
   return {
-    route,
+    route: match.route,
+    tradeId: match.tradeId,
     navigate,
+    navigateToTradeDetails,
     openLogin,
     openSignup,
     openDashboard,

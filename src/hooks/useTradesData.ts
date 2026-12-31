@@ -5,17 +5,21 @@ import {
   TRADES_SEARCH_MAX_LENGTH,
   type TradesOrchestrator,
   type TradesOrchestratorState,
+  type TradesViewSnapshot,
 } from '../services/tradesOrchestrator.ts'
 import type { DashboardDateRange, TradingAccount } from '../types/dashboard.ts'
 import type { TradeSortField } from '../types/trades.ts'
 
 export const SEARCH_DEBOUNCE_MS = 300
 
-export function useTradesData() {
+export function useTradesData(initialSnapshot?: Partial<TradesViewSnapshot> | null) {
+  const snapshotRef = useRef<Partial<TradesViewSnapshot> | null>(initialSnapshot ?? null)
   const orchestratorRef = useRef<TradesOrchestrator | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [state, setState] = useState<TradesOrchestratorState>(createInitialTradesState)
-  const [searchInput, setSearchInput] = useState('')
+  const [state, setState] = useState<TradesOrchestratorState>(() =>
+    createInitialTradesState(initialSnapshot),
+  )
+  const [searchInput, setSearchInput] = useState(initialSnapshot?.search ?? '')
 
   const clearPendingDebounce = useCallback(() => {
     if (debounceTimerRef.current !== null) {
@@ -25,9 +29,13 @@ export function useTradesData() {
   }, [])
 
   useEffect(() => {
-    const orchestrator = createTradesOrchestrator((nextState) => {
-      setState(nextState)
-    })
+    const orchestrator = createTradesOrchestrator(
+      (nextState) => {
+        setState(nextState)
+      },
+      undefined,
+      snapshotRef.current,
+    )
     orchestratorRef.current = orchestrator
     void orchestrator.loadAccounts()
 

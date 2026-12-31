@@ -28,6 +28,18 @@ export const TRADES_SEARCH_MAX_LENGTH = 100
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 
+export interface TradesViewSnapshot {
+  selectedAccountId: string | null
+  dateRange: DashboardDateRange
+  timezone: string
+  appliedCustomRange: AppliedCustomDateRange | null
+  search: string
+  sortBy: TradeSortField
+  sortDir: TradeSortDirection
+  page: number
+  size: number
+}
+
 export interface TradesOrchestratorState {
   accountsStatus: ResourceStatus
   accounts: TradingAccount[]
@@ -60,21 +72,23 @@ const DEFAULT_DEPENDENCIES: TradesApiDependencies = {
   getTrades: tradesApi.getTrades,
 }
 
-export function createInitialTradesState(): TradesOrchestratorState {
+export function createInitialTradesState(
+  snapshot?: Partial<TradesViewSnapshot> | null,
+): TradesOrchestratorState {
   return {
     accountsStatus: 'loading',
     accounts: [],
     accountsError: null,
-    selectedAccountId: null,
-    dateRange: DEFAULT_TRADES_DATE_RANGE,
-    timezone: DEFAULT_DASHBOARD_TIMEZONE,
-    appliedCustomRange: null,
+    selectedAccountId: snapshot?.selectedAccountId ?? null,
+    dateRange: snapshot?.dateRange ?? DEFAULT_TRADES_DATE_RANGE,
+    timezone: snapshot?.timezone ?? DEFAULT_DASHBOARD_TIMEZONE,
+    appliedCustomRange: snapshot?.appliedCustomRange ?? null,
     customDateError: null,
-    search: '',
-    sortBy: DEFAULT_TRADES_SORT_BY,
-    sortDir: DEFAULT_TRADES_SORT_DIR,
-    page: 0,
-    size: DEFAULT_TRADES_PAGE_SIZE,
+    search: snapshot?.search ?? '',
+    sortBy: snapshot?.sortBy ?? DEFAULT_TRADES_SORT_BY,
+    sortDir: snapshot?.sortDir ?? DEFAULT_TRADES_SORT_DIR,
+    page: snapshot?.page ?? 0,
+    size: snapshot?.size ?? DEFAULT_TRADES_PAGE_SIZE,
     trades: { status: 'idle', data: null, error: null },
   }
 }
@@ -212,9 +226,10 @@ export interface TradesOrchestrator {
 export function createTradesOrchestrator(
   onStateChange: (state: TradesOrchestratorState) => void,
   dependencies: Partial<TradesApiDependencies> = {},
+  initialSnapshot?: Partial<TradesViewSnapshot> | null,
 ): TradesOrchestrator {
   const deps: TradesApiDependencies = { ...DEFAULT_DEPENDENCIES, ...dependencies }
-  let state: TradesOrchestratorState = createInitialTradesState()
+  let state: TradesOrchestratorState = createInitialTradesState(initialSnapshot)
   let accountsController: AbortController | null = null
   let tradesController: AbortController | null = null
   let accountsRequestSeq = 0

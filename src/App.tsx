@@ -5,15 +5,26 @@ import { DashboardPage } from './pages/DashboardPage.tsx'
 import { LandingPage } from './pages/LandingPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { SignupPage } from './pages/SignupPage.tsx'
-import { TradesPage } from './pages/TradesPage.tsx'
+import { TradeDetailsPage } from './pages/TradeDetailsPage.tsx'
+import { TradesPage, type TradesPageSnapshot } from './pages/TradesPage.tsx'
 import { authService } from './services/authService.ts'
 import type { AuthNotice } from './types/auth.ts'
 import { isProtectedRoute, resolveProtectedRouteView } from './utils/authRoute.ts'
 
 function App() {
-  const { route, navigate, openLogin, openSignup, openDashboard, closeAuth } = useAuthRoute()
+  const {
+    route,
+    tradeId,
+    navigate,
+    navigateToTradeDetails,
+    openLogin,
+    openSignup,
+    openDashboard,
+    closeAuth,
+  } = useAuthRoute()
   const authState = useAuthSession()
   const [loginNotice, setLoginNotice] = useState<AuthNotice | null>(null)
+  const [tradesSnapshot, setTradesSnapshot] = useState<TradesPageSnapshot | null>(null)
   const isAuthOpen = route === 'login' || route === 'signup'
   const protectedView = resolveProtectedRouteView(route, authState)
 
@@ -71,8 +82,29 @@ function App() {
       )
     }
 
+    if (route === 'trade-details') {
+      return (
+        <TradeDetailsPage
+          key={tradeId ?? 'invalid'}
+          tradeId={tradeId ?? ''}
+          user={authState.user}
+          timezone={tradesSnapshot?.timezone ?? 'UTC'}
+          onNavigate={(next) => navigate(next)}
+          onBackToTrades={() => navigate('trades')}
+        />
+      )
+    }
+
     if (route === 'trades') {
-      return <TradesPage user={authState.user} onNavigate={(next) => navigate(next)} />
+      return (
+        <TradesPage
+          user={authState.user}
+          initialSnapshot={tradesSnapshot}
+          onSnapshotChange={setTradesSnapshot}
+          onViewTradeDetails={(id) => navigateToTradeDetails(id)}
+          onNavigate={(next) => navigate(next)}
+        />
+      )
     }
 
     return <DashboardPage user={authState.user} onNavigate={(next) => navigate(next)} />

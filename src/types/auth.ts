@@ -1,4 +1,10 @@
-export type AuthRoute = 'landing' | 'login' | 'signup' | 'dashboard' | 'trades'
+export type AuthRoute =
+  | 'landing'
+  | 'login'
+  | 'signup'
+  | 'dashboard'
+  | 'trades'
+  | 'trade-details'
 
 export interface LoginFormValues {
   email: string

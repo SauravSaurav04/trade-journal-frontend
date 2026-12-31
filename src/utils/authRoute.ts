@@ -1,6 +1,6 @@
 import type { AuthRoute, AuthState } from '../types/auth.ts'
 
-export const ROUTE_PATHS: Record<AuthRoute, string> = {
+export const ROUTE_PATHS: Record<Exclude<AuthRoute, 'trade-details'>, string> = {
   landing: '/',
   login: '/login',
   signup: '/signup',
@@ -8,10 +8,15 @@ export const ROUTE_PATHS: Record<AuthRoute, string> = {
   trades: '/trades',
 }
 
+export interface RouteMatch {
+  route: AuthRoute
+  tradeId: string | null
+}
+
 export type ProtectedRouteView = 'render' | 'loading' | 'redirect-landing'
 
 export function isProtectedRoute(route: AuthRoute): boolean {
-  return route === 'dashboard' || route === 'trades'
+  return route === 'dashboard' || route === 'trades' || route === 'trade-details'
 }
 
 export function normalizePathname(pathname: string): string {
@@ -22,21 +27,39 @@ export function normalizePathname(pathname: string): string {
   return trimmed.replace(/\/+$/, '') || '/'
 }
 
-export function resolveRoute(pathname: string): AuthRoute {
+export function buildTradeDetailsPath(tradeId: string): string {
+  return `/trades/${encodeURIComponent(tradeId.trim())}`
+}
+
+export function resolveRouteMatch(pathname: string): RouteMatch {
   const normalized = normalizePathname(pathname)
   if (normalized === ROUTE_PATHS.login) {
-    return 'login'
+    return { route: 'login', tradeId: null }
   }
   if (normalized === ROUTE_PATHS.signup) {
-    return 'signup'
+    return { route: 'signup', tradeId: null }
   }
   if (normalized === ROUTE_PATHS.dashboard) {
-    return 'dashboard'
+    return { route: 'dashboard', tradeId: null }
   }
   if (normalized === ROUTE_PATHS.trades) {
-    return 'trades'
+    return { route: 'trades', tradeId: null }
   }
-  return 'landing'
+  if (normalized.startsWith('/trades/')) {
+    const rawSegment = normalized.slice('/trades/'.length)
+    if (rawSegment && !rawSegment.includes('/')) {
+      try {
+        return { route: 'trade-details', tradeId: decodeURIComponent(rawSegment) }
+      } catch {
+        return { route: 'trade-details', tradeId: rawSegment }
+      }
+    }
+  }
+  return { route: 'landing', tradeId: null }
+}
+
+export function resolveRoute(pathname: string): AuthRoute {
+  return resolveRouteMatch(pathname).route
 }
 
 /**
@@ -44,8 +67,8 @@ export function resolveRoute(pathname: string): AuthRoute {
  * the in-memory authentication/session restoration state.
  *
  * - Public routes ('landing', 'login', 'signup') always render directly.
- * - Protected routes ('/dashboard', '/trades') wait in 'loading' while session
- *   restoration is in progress so neither the landing page nor protected content flashes.
+ * - Protected routes ('/dashboard', '/trades', '/trades/:tradeId') wait in 'loading'
+ *   while session restoration is in progress so no content flashes prematurely.
  * - Authenticated users can render protected routes.
  * - Unauthenticated or failed restoration silently redirects to '/'.
  */

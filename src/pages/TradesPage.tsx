@@ -3,7 +3,6 @@ import {
   DashboardSidebar,
   type AppWorkspaceRoute,
 } from '../components/dashboard/DashboardSidebar.tsx'
-import { TradeDetailModal } from '../components/trades/TradeDetailModal.tsx'
 import { TradeEditModal } from '../components/trades/TradeEditModal.tsx'
 import { TradesHeader } from '../components/trades/TradesHeader.tsx'
 import { TradesPagination } from '../components/trades/TradesPagination.tsx'
@@ -16,12 +15,20 @@ import {
 } from '../constants/tradeColumns.ts'
 import { useTradesData } from '../hooks/useTradesData.ts'
 import { tradesApi } from '../services/tradesApi.ts'
+import type { TradesViewSnapshot } from '../services/tradesOrchestrator.ts'
 import type { UserResponse } from '../types/auth.ts'
 import type { TradeDetailResponse } from '../types/trades.ts'
+
+export interface TradesPageSnapshot extends TradesViewSnapshot {
+  visibleColumns: TradeDataColumnKey[]
+}
 
 export interface TradesPageProps {
   user: UserResponse | null
   onNavigate?: (route: AppWorkspaceRoute) => void
+  onViewTradeDetails?: (tradeId: string) => void
+  initialSnapshot?: TradesPageSnapshot | null
+  onSnapshotChange?: (snapshot: TradesPageSnapshot) => void
 }
 
 interface FeedbackBanner {
@@ -50,17 +57,24 @@ function buildFallbackCsvFilename(accountName: string | undefined): string {
   return `trades-${slug || 'account'}-${dateStamp}.csv`
 }
 
-export const TradesPage: React.FC<TradesPageProps> = ({ user, onNavigate }) => {
+export const TradesPage: React.FC<TradesPageProps> = ({
+  user,
+  onNavigate,
+  onViewTradeDetails,
+  initialSnapshot,
+  onSnapshotChange,
+}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [visibleColumns, setVisibleColumns] = useState<TradeDataColumnKey[]>(
-    createDefaultVisibleColumns,
+  const [visibleColumns, setVisibleColumns] = useState<TradeDataColumnKey[]>(() =>
+    initialSnapshot?.visibleColumns?.length
+      ? [...initialSnapshot.visibleColumns]
+      : createDefaultVisibleColumns(),
   )
-  const [viewingTradeId, setViewingTradeId] = useState<string | null>(null)
   const [editingTradeId, setEditingTradeId] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null)
   const exportingRef = useRef(false)
-  const trades = useTradesData()
+  const trades = useTradesData(initialSnapshot)
 
   const handleToggleColumn = useCallback((key: TradeDataColumnKey) => {
     setVisibleColumns((prev) => toggleVisibleColumn(prev, key))
@@ -70,10 +84,38 @@ export const TradesPage: React.FC<TradesPageProps> = ({ user, onNavigate }) => {
     setVisibleColumns(createDefaultVisibleColumns())
   }, [])
 
-  const handleViewTrade = useCallback((tradeId: string) => {
-    setEditingTradeId(null)
-    setViewingTradeId(tradeId)
-  }, [])
+  const handleViewTrade = useCallback(
+    (tradeId: string) => {
+      setEditingTradeId(null)
+      onSnapshotChange?.({
+        selectedAccountId: trades.selectedAccountId,
+        dateRange: trades.dateRange,
+        timezone: trades.timezone,
+        appliedCustomRange: trades.appliedCustomRange,
+        search: trades.search,
+        sortBy: trades.sortBy,
+        sortDir: trades.sortDir,
+        page: trades.page,
+        size: trades.size,
+        visibleColumns,
+      })
+      onViewTradeDetails?.(tradeId)
+    },
+    [
+      onSnapshotChange,
+      onViewTradeDetails,
+      trades.appliedCustomRange,
+      trades.dateRange,
+      trades.page,
+      trades.search,
+      trades.selectedAccountId,
+      trades.size,
+      trades.sortBy,
+      trades.sortDir,
+      trades.timezone,
+      visibleColumns,
+    ],
+  )
 
   const handleEditTrade = useCallback(
     (tradeId: string) => {
@@ -84,7 +126,6 @@ export const TradesPage: React.FC<TradesPageProps> = ({ user, onNavigate }) => {
         })
         return
       }
-      setViewingTradeId(null)
       setEditingTradeId(tradeId)
     },
     [trades.selectedAccount?.archived],
@@ -313,15 +354,6 @@ export const TradesPage: React.FC<TradesPageProps> = ({ user, onNavigate }) => {
           )}
         </main>
       </div>
-
-      {viewingTradeId && (
-        <TradeDetailModal
-          tradeId={viewingTradeId}
-          timezone={trades.timezone}
-          onClose={() => setViewingTradeId(null)}
-          onRequestEdit={handleEditTrade}
-        />
-      )}
 
       {editingTradeId && (
         <TradeEditModal
