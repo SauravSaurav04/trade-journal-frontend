@@ -225,11 +225,11 @@ describe('Independent cross-timeframe screenshot navigation', () => {
   })
 })
 
-describe('Full-screen ScreenshotLightboxModal rendering', () => {
-  it('renders full-viewport viewer metadata, position X of Y, boundary disabled buttons, and image', async () => {
+describe('Pure full-screen ScreenshotLightboxModal rendering', () => {
+  it('renders only the chart image with no header, footer, buttons, metadata, or overlays when loaded', async () => {
     const { ScreenshotLightboxModal, close } = await loadModules()
     try {
-      const firstHtml = renderToStaticMarkup(
+      const html = renderToStaticMarkup(
         React.createElement(ScreenshotLightboxModal, {
           screenshot: makeShot('e-1m-1', 'ENTRY', '1m', '2026-12-30T10:00:00Z', 'entry-1m.png'),
           imageUrl: 'blob:test/entry-1m',
@@ -243,43 +243,23 @@ describe('Full-screen ScreenshotLightboxModal rendering', () => {
         }),
       )
 
-      assert.ok(firstHtml.includes('class="td-ss-viewer"'))
-      assert.ok(firstHtml.includes('data-ss-viewer-category="ENTRY"'))
-      assert.ok(firstHtml.includes('data-ss-viewer-timeframe="1m"'))
-      assert.ok(firstHtml.includes('1 of 5'))
-      assert.ok(firstHtml.includes('Entry Analysis'))
-      assert.ok(firstHtml.includes('entry-1m.png'))
-      assert.ok(firstHtml.includes('src="blob:test/entry-1m"'))
-      assert.ok(firstHtml.includes('class="td-ss-viewer__img"'))
-      // First item: Previous disabled, Next enabled
-      assert.match(firstHtml, /aria-label="Previous screenshot"[^>]*disabled=""/)
-      assert.doesNotMatch(firstHtml, /aria-label="Next screenshot"[^>]*disabled=""/)
-      // Keyboard hints shown
-      assert.ok(firstHtml.includes('Previous'))
-      assert.ok(firstHtml.includes('Next'))
-      assert.ok(firstHtml.includes('Close'))
-
-      const lastHtml = renderToStaticMarkup(
-        React.createElement(ScreenshotLightboxModal, {
-          screenshot: makeShot('x-15m-2', 'EXIT', '15m', '2026-12-30T10:15:00Z', 'exit-15m.png'),
-          imageUrl: 'blob:test/exit-15m',
-          currentIndex: 4,
-          totalCount: 5,
-          onClose: () => {},
-          onPrev: () => {},
-          onNext: () => {},
-          onDownload: () => {},
-          onDelete: () => {},
-        }),
-      )
-
-      assert.ok(lastHtml.includes('data-ss-viewer-category="EXIT"'))
-      assert.ok(lastHtml.includes('data-ss-viewer-timeframe="15m"'))
-      assert.ok(lastHtml.includes('5 of 5'))
-      assert.ok(lastHtml.includes('Exit Analysis'))
-      // Last item: Previous enabled, Next disabled
-      assert.doesNotMatch(lastHtml, /aria-label="Previous screenshot"[^>]*disabled=""/)
-      assert.match(lastHtml, /aria-label="Next screenshot"[^>]*disabled=""/)
+      assert.ok(html.includes('class="td-ss-viewer"'))
+      assert.ok(html.includes('src="blob:test/entry-1m"'))
+      assert.ok(html.includes('class="td-ss-viewer__img"'))
+      // Pure viewer: NO header, NO footer, NO buttons, NO overlays, NO visible metadata text
+      assert.doesNotMatch(html, /<header/i)
+      assert.doesNotMatch(html, /<footer/i)
+      assert.doesNotMatch(html, /<button/i)
+      assert.ok(!html.includes('Entry Analysis'))
+      assert.ok(!html.includes('Exit Analysis'))
+      assert.ok(!html.includes('1 of 5'))
+      assert.ok(!html.includes('Download'))
+      assert.ok(!html.includes('Delete'))
+      assert.ok(!html.includes('Previous'))
+      assert.ok(!html.includes('Next'))
+      assert.ok(!html.includes('Esc'))
+      assert.ok(!html.includes('100 KB'))
+      assert.ok(!html.includes('1920'))
     } finally {
       await close()
     }
