@@ -5,9 +5,14 @@ export const ROUTE_PATHS: Record<AuthRoute, string> = {
   login: '/login',
   signup: '/signup',
   dashboard: '/dashboard',
+  trades: '/trades',
 }
 
 export type ProtectedRouteView = 'render' | 'loading' | 'redirect-landing'
+
+export function isProtectedRoute(route: AuthRoute): boolean {
+  return route === 'dashboard' || route === 'trades'
+}
 
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.trim()
@@ -28,6 +33,9 @@ export function resolveRoute(pathname: string): AuthRoute {
   if (normalized === ROUTE_PATHS.dashboard) {
     return 'dashboard'
   }
+  if (normalized === ROUTE_PATHS.trades) {
+    return 'trades'
+  }
   return 'landing'
 }
 
@@ -36,16 +44,16 @@ export function resolveRoute(pathname: string): AuthRoute {
  * the in-memory authentication/session restoration state.
  *
  * - Public routes ('landing', 'login', 'signup') always render directly.
- * - Protected '/dashboard' waits in 'loading' while session restoration is in progress
- *   so neither the landing page nor protected content flashes prematurely.
- * - Authenticated users can render '/dashboard'.
+ * - Protected routes ('/dashboard', '/trades') wait in 'loading' while session
+ *   restoration is in progress so neither the landing page nor protected content flashes.
+ * - Authenticated users can render protected routes.
  * - Unauthenticated or failed restoration silently redirects to '/'.
  */
 export function resolveProtectedRouteView(
   route: AuthRoute,
   authState: Pick<AuthState, 'status' | 'isInitialized' | 'isAuthenticated'>,
 ): ProtectedRouteView {
-  if (route !== 'dashboard') {
+  if (!isProtectedRoute(route)) {
     return 'render'
   }
 

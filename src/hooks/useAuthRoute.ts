@@ -38,6 +38,7 @@ export function useAuthRoute() {
   const openLogin = useCallback(() => navigate('login'), [navigate])
   const openSignup = useCallback(() => navigate('signup'), [navigate])
   const openDashboard = useCallback(() => navigate('dashboard'), [navigate])
+  const openTrades = useCallback(() => navigate('trades'), [navigate])
   const closeAuth = useCallback(() => navigate('landing'), [navigate])
 
   return {
@@ -46,6 +47,7 @@ export function useAuthRoute() {
     openLogin,
     openSignup,
     openDashboard,
+    openTrades,
     closeAuth,
   }
 }

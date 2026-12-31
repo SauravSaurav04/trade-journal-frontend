@@ -1,9 +1,13 @@
 import React, { useEffect } from 'react'
 import { Logo } from '../common/Logo.tsx'
 
+export type AppWorkspaceRoute = 'dashboard' | 'trades'
+
 export interface DashboardSidebarProps {
   isMobileOpen: boolean
   onCloseMobile: () => void
+  activeRoute?: AppWorkspaceRoute
+  onNavigate?: (route: AppWorkspaceRoute) => void
 }
 
 interface NavItem {
@@ -16,17 +20,18 @@ interface NavItem {
     | 'reports'
     | 'settings'
   label: string
-  active: boolean
+  enabled: boolean
+  route?: AppWorkspaceRoute
 }
 
 const SIDEBAR_ITEMS: readonly NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', active: true },
-  { id: 'trades', label: 'Trades', active: false },
-  { id: 'journal', label: 'Journal', active: false },
-  { id: 'analytics', label: 'Analytics', active: false },
-  { id: 'ai-mentor', label: 'AI Mentor', active: false },
-  { id: 'reports', label: 'Reports', active: false },
-  { id: 'settings', label: 'Settings', active: false },
+  { id: 'dashboard', label: 'Dashboard', enabled: true, route: 'dashboard' },
+  { id: 'trades', label: 'Trades', enabled: true, route: 'trades' },
+  { id: 'journal', label: 'Journal', enabled: false },
+  { id: 'analytics', label: 'Analytics', enabled: false },
+  { id: 'ai-mentor', label: 'AI Mentor', enabled: false },
+  { id: 'reports', label: 'Reports', enabled: false },
+  { id: 'settings', label: 'Settings', enabled: false },
 ] as const
 
 function renderNavIcon(id: NavItem['id']): React.ReactNode {
@@ -91,6 +96,8 @@ function renderNavIcon(id: NavItem['id']): React.ReactNode {
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isMobileOpen,
   onCloseMobile,
+  activeRoute = 'dashboard',
+  onNavigate,
 }) => {
   useEffect(() => {
     if (!isMobileOpen) {
@@ -137,32 +144,40 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         <nav className="dash-sidebar__nav" aria-label="Workspace navigation">
           <ul className="dash-sidebar__list">
-            {SIDEBAR_ITEMS.map((item) => (
-              <li key={item.id}>
-                {item.active ? (
-                  <button
-                    type="button"
-                    className="dash-nav-item dash-nav-item--active"
-                    aria-current="page"
-                    onClick={onCloseMobile}
-                  >
-                    <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
-                    <span className="dash-nav-item__label">{item.label}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="dash-nav-item dash-nav-item--disabled"
-                    disabled
-                    aria-disabled="true"
-                    title={`${item.label} will be available in an upcoming phase`}
-                  >
-                    <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
-                    <span className="dash-nav-item__label">{item.label}</span>
-                  </button>
-                )}
-              </li>
-            ))}
+            {SIDEBAR_ITEMS.map((item) => {
+              const isCurrent = item.route === activeRoute
+              return (
+                <li key={item.id}>
+                  {item.enabled && item.route ? (
+                    <button
+                      type="button"
+                      className={`dash-nav-item${isCurrent ? ' dash-nav-item--active' : ''}`}
+                      aria-current={isCurrent ? 'page' : undefined}
+                      onClick={() => {
+                        if (!isCurrent && onNavigate) {
+                          onNavigate(item.route!)
+                        }
+                        onCloseMobile()
+                      }}
+                    >
+                      <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
+                      <span className="dash-nav-item__label">{item.label}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="dash-nav-item dash-nav-item--disabled"
+                      disabled
+                      aria-disabled="true"
+                      title={`${item.label} will be available in an upcoming phase`}
+                    >
+                      <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
+                      <span className="dash-nav-item__label">{item.label}</span>
+                    </button>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </nav>
 

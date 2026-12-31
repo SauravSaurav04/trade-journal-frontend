@@ -346,8 +346,10 @@ function buildHeaders(
   return headers
 }
 
-async function executeGet<T>(
+async function executeRequest<T>(
+  method: 'GET' | 'PATCH',
   path: string,
+  body: unknown,
   options: ApiGetOptions<T>,
   hasRetried: boolean,
 ): Promise<ApiResult<T>> {
@@ -374,12 +376,17 @@ async function executeGet<T>(
     !isRefreshPath(normalizedPath)
 
   const requestStartRevision = authSession.getRevision()
+  const customHeaders =
+    method === 'PATCH'
+      ? { 'Content-Type': 'application/json', ...options.headers }
+      : options.headers
 
   let response: Response
   try {
     response = await fetch(`${baseUrl}${normalizedPath}`, {
-      method: 'GET',
-      headers: buildHeaders(options.headers, includeAuth),
+      method,
+      headers: buildHeaders(customHeaders, includeAuth),
+      body: method === 'PATCH' ? JSON.stringify(body ?? {}) : undefined,
       credentials: 'include',
       signal: options.signal,
     })
@@ -432,14 +439,12 @@ async function executeGet<T>(
     }
 
     if (refreshResult.ok && refreshResult.data) {
-      // Only retry if the active in-memory session matches the refreshed token.
-      // If a different login superseded the session mid-flight, bail out safely.
       const currentState = authSession.getState()
       if (
         currentState.isAuthenticated &&
         currentState.accessToken === refreshResult.data.accessToken
       ) {
-        return executeGet<T>(normalizedPath, options, true)
+        return executeRequest<T>(method, normalizedPath, body, options, true)
       }
       return originalError
     }
@@ -484,12 +489,160 @@ async function executeGet<T>(
   }
 }
 
+export interface ApiBlobResponse {
+  blob: Blob
+  filename: string | null
+  contentType: string | null
+}
+
+function parseContentDispositionFilename(headerValue: string | null): string | null {
+  if (!headerValue) {
+    return null
+  }
+  const utf8Match = /filename\*=UTF-8''([^;\s]+)/i.exec(headerValue)
+  if (utf8Match?.[1]) {
+    try {
+      const decoded = decodeURIComponent(utf8Match[1]).trim()
+      if (decoded && !decoded.includes('/') && !decoded.includes('\\')) {
+        return decoded
+      }
+    } catch {
+      // fall through to standard filename parameter
+    }
+  }
+  const basicMatch = /filename="([^"]+)"|filename=([^;\s]+)/i.exec(headerValue)
+  const raw = (basicMatch?.[1] ?? basicMatch?.[2] ?? '').trim()
+  if (!raw || raw.includes('/') || raw.includes('\\')) {
+    return null
+  }
+  return raw
+}
+
+async function executeGetBlob(
+  path: string,
+  options: ApiRequestOptions & { includeAuth?: boolean; retryOnUnauthorized?: boolean },
+  hasRetried: boolean,
+): Promise<ApiResult<ApiBlobResponse>> {
+  const rawBaseUrl = getRawApiBaseUrl()
+  const baseUrl = normalizeBaseUrl(rawBaseUrl)
+
+  if (!baseUrl) {
+    const hasConfiguredValue = Boolean(rawBaseUrl?.trim())
+    return {
+      ok: false,
+      code: 'NOT_CONFIGURED',
+      message: hasConfiguredValue
+        ? 'API request failed due to an invalid server configuration.'
+        : 'API request failed because the backend API is not configured yet.',
+    }
+  }
+
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const includeAuth = options.includeAuth !== false
+  const canRetryOnUnauthorized =
+    options.retryOnUnauthorized !== false &&
+    includeAuth &&
+    !hasRetried &&
+    !isRefreshPath(normalizedPath)
+
+  const requestStartRevision = authSession.getRevision()
+  const headers = buildHeaders(
+    { Accept: 'text/csv, application/json', ...options.headers },
+    includeAuth,
+  )
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}${normalizedPath}`, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+      signal: options.signal,
+    })
+  } catch (error) {
+    if (options.signal?.aborted || isAbortError(error)) {
+      return buildAbortedResult()
+    }
+    return {
+      ok: false,
+      code: 'NETWORK_ERROR',
+      message: 'Unable to reach the server. Please check your connection and try again.',
+    }
+  }
+
+  if (response.status === 401) {
+    const parsed = await parseJsonBodyDetailed(response)
+    const originalError = buildHttpErrorResult(
+      401,
+      parsed.ok ? parsed.value : null,
+      response.headers.get('Retry-After'),
+    )
+
+    if (!canRetryOnUnauthorized || !refreshHandler) {
+      return originalError
+    }
+    if (options.signal?.aborted) {
+      return buildAbortedResult()
+    }
+    if (authSession.getRevision() !== requestStartRevision) {
+      return originalError
+    }
+
+    const refreshResult = await refreshHandler()
+    if (options.signal?.aborted) {
+      return buildAbortedResult()
+    }
+    if (refreshResult.ok && refreshResult.data) {
+      const currentState = authSession.getState()
+      if (
+        currentState.isAuthenticated &&
+        currentState.accessToken === refreshResult.data.accessToken
+      ) {
+        return executeGetBlob(normalizedPath, options, true)
+      }
+      return originalError
+    }
+    return buildRefreshFailureResult(refreshResult, originalError)
+  }
+
+  if (!response.ok) {
+    const parsed = await parseJsonBodyDetailed(response)
+    return buildHttpErrorResult(
+      response.status,
+      parsed.ok ? parsed.value : null,
+      response.headers.get('Retry-After'),
+    )
+  }
+
+  const blob = await response.blob()
+  return {
+    ok: true,
+    status: response.status,
+    data: {
+      blob,
+      filename: parseContentDispositionFilename(response.headers.get('Content-Disposition')),
+      contentType: response.headers.get('Content-Type'),
+    },
+  }
+}
+
 export const apiClient = {
   getBaseUrl(): string | undefined {
     return normalizeBaseUrl(getRawApiBaseUrl())
   },
 
   get<T>(path: string, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
-    return executeGet<T>(path, options, false)
+    return executeRequest<T>('GET', path, undefined, options, false)
+  },
+
+  patch<T>(path: string, body: unknown, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
+    return executeRequest<T>('PATCH', path, body, options, false)
+  },
+
+  getBlob(
+    path: string,
+    options: ApiRequestOptions & { includeAuth?: boolean; retryOnUnauthorized?: boolean } = {},
+  ): Promise<ApiResult<ApiBlobResponse>> {
+    return executeGetBlob(path, options, false)
   },
 }

@@ -5,9 +5,10 @@ import { DashboardPage } from './pages/DashboardPage.tsx'
 import { LandingPage } from './pages/LandingPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { SignupPage } from './pages/SignupPage.tsx'
+import { TradesPage } from './pages/TradesPage.tsx'
 import { authService } from './services/authService.ts'
 import type { AuthNotice } from './types/auth.ts'
-import { resolveProtectedRouteView } from './utils/authRoute.ts'
+import { isProtectedRoute, resolveProtectedRouteView } from './utils/authRoute.ts'
 
 function App() {
   const { route, navigate, openLogin, openSignup, openDashboard, closeAuth } = useAuthRoute()
@@ -21,7 +22,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (route === 'dashboard' && protectedView === 'redirect-landing') {
+    if (isProtectedRoute(route) && protectedView === 'redirect-landing') {
       navigate('landing', { replace: true })
     }
   }, [route, protectedView, navigate])
@@ -58,7 +59,7 @@ function App() {
     // Navigation hooks prepared for future sections/pages (How It Works, FAQ)
   }
 
-  if (route === 'dashboard') {
+  if (isProtectedRoute(route)) {
     if (protectedView === 'loading' || protectedView === 'redirect-landing') {
       return (
         <div className="dash-auth-loading" role="status" aria-live="polite">
@@ -70,7 +71,11 @@ function App() {
       )
     }
 
-    return <DashboardPage user={authState.user} />
+    if (route === 'trades') {
+      return <TradesPage user={authState.user} onNavigate={(next) => navigate(next)} />
+    }
+
+    return <DashboardPage user={authState.user} onNavigate={(next) => navigate(next)} />
   }
 
   return (

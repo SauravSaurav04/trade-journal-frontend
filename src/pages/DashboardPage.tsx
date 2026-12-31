@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { DashboardHeader } from '../components/dashboard/DashboardHeader.tsx'
 import { DashboardKpiCards } from '../components/dashboard/DashboardKpiCards.tsx'
-import { DashboardSidebar } from '../components/dashboard/DashboardSidebar.tsx'
+import { DashboardSidebar, type AppWorkspaceRoute } from '../components/dashboard/DashboardSidebar.tsx'
 import { PerformanceSummaryCard } from '../components/dashboard/PerformanceSummaryCard.tsx'
 import { PnlCurveCard } from '../components/dashboard/PnlCurveCard.tsx'
 import { RecentTradesCard } from '../components/dashboard/RecentTradesCard.tsx'
@@ -12,9 +12,10 @@ import type { UserResponse } from '../types/auth.ts'
 
 export interface DashboardPageProps {
   user: UserResponse | null
+  onNavigate?: (route: AppWorkspaceRoute) => void
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [curveView, setCurveView] = useState<'trade' | 'daily'>('trade')
   const dashboard = useDashboardData()
@@ -54,6 +55,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user }) => {
       <DashboardSidebar
         isMobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        activeRoute="dashboard"
+        onNavigate={onNavigate}
       />
 
       <div className="dash-main">
