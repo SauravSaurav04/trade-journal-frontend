@@ -13,6 +13,10 @@ import {
   type TradeScreenshotListResponse,
 } from '../../types/screenshots.ts'
 import {
+  createFullscreenViewerController,
+  type FullscreenViewerController,
+} from '../../utils/screenshotFullscreen.ts'
+import {
   buildSectionNavigationList,
   resolveAdjacentScreenshotId,
   resolveIdAfterDelete,
@@ -120,6 +124,8 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
     errors: initialState?.previewErrors ?? {},
   }))
   const previewManagerRef = useRef<ScreenshotPreviewManager | null>(null)
+  const fullscreenHostRef = useRef<HTMLDivElement>(null)
+  const fullscreenControllerRef = useRef<FullscreenViewerController | null>(null)
 
   const [uploadProgress, setUploadProgress] = useState<
     Record<ScreenshotCategory, ScreenshotUploadProgress | null>
@@ -209,6 +215,23 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
       manager.dispose()
     }
   }, [tradeId])
+
+  // Attach native fullscreen change listeners and ensure fullscreen exits on unmount.
+  useEffect(() => {
+    if (!fullscreenControllerRef.current) {
+      fullscreenControllerRef.current = createFullscreenViewerController({
+        getDocument: () => (typeof document !== 'undefined' ? document : null),
+        getTarget: () => fullscreenHostRef.current,
+      })
+    }
+    const controller = fullscreenControllerRef.current
+    controller.attach()
+
+    return () => {
+      controller.cleanupOnClose()
+      controller.detach()
+    }
+  }, [])
 
   const entryVisibleScreenshots = useMemo(
     () =>
@@ -506,7 +529,25 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
   ])
 
   const handleOpenScreenshot = useCallback((shot: TradeScreenshotItem) => {
+    // Request native fullscreen synchronously inside the user click gesture.
+    void fullscreenControllerRef.current?.requestFullscreen()
     setLightboxId(shot.id)
+  }, [])
+
+  const handleCloseLightbox = useCallback(() => {
+    fullscreenControllerRef.current?.cleanupOnClose()
+    setLightboxId(null)
+  }, [])
+
+  const handleViewerEscape = useCallback(() => {
+    const controller = fullscreenControllerRef.current
+    if (!controller) {
+      setLightboxId(null)
+      return
+    }
+    // Option A: First Escape exits native fullscreen and keeps viewer open;
+    // second Escape closes the viewer and returns to the gallery.
+    controller.handleEscapeKey(() => setLightboxId(null))
   }, [])
 
   const handleNavigateLightbox = useCallback(
@@ -635,27 +676,33 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
         onDismissNotice={() => setSectionNotices((prev) => ({ ...prev, EXIT: null }))}
       />
 
-      {activeLightboxScreenshot && (
-        <ScreenshotLightboxModal
-          screenshot={activeLightboxScreenshot}
-          imageUrl={previewState.urls[activeLightboxScreenshot.id] ?? null}
-          isLoading={Boolean(previewState.loading[activeLightboxScreenshot.id])}
-          hasError={Boolean(previewState.errors[activeLightboxScreenshot.id])}
-          currentIndex={Math.max(0, lightboxIndex)}
-          totalCount={lightboxNavigationList.length}
-          suspendKeyboard={Boolean(pendingDelete)}
-          onClose={() => setLightboxId(null)}
-          onPrev={() => handleNavigateLightbox('prev')}
-          onNext={() => handleNavigateLightbox('next')}
-          onDownload={(shot) => void handleDownloadSingle(shot)}
-          onDelete={(shot) => {
-            setDeleteError(null)
-            setPendingDelete(shot)
-          }}
-          onRetry={() => handleRetryPreview(activeLightboxScreenshot)}
-          onImageError={() => handlePreviewImageError(activeLightboxScreenshot)}
-        />
-      )}
+      <div
+        ref={fullscreenHostRef}
+        className={`td-ss-viewer-host${activeLightboxScreenshot ? ' td-ss-viewer-host--open' : ''}`}
+      >
+        {activeLightboxScreenshot && (
+          <ScreenshotLightboxModal
+            screenshot={activeLightboxScreenshot}
+            imageUrl={previewState.urls[activeLightboxScreenshot.id] ?? null}
+            isLoading={Boolean(previewState.loading[activeLightboxScreenshot.id])}
+            hasError={Boolean(previewState.errors[activeLightboxScreenshot.id])}
+            currentIndex={Math.max(0, lightboxIndex)}
+            totalCount={lightboxNavigationList.length}
+            suspendKeyboard={Boolean(pendingDelete)}
+            onEscape={handleViewerEscape}
+            onClose={handleCloseLightbox}
+            onPrev={() => handleNavigateLightbox('prev')}
+            onNext={() => handleNavigateLightbox('next')}
+            onDownload={(shot) => void handleDownloadSingle(shot)}
+            onDelete={(shot) => {
+              setDeleteError(null)
+              setPendingDelete(shot)
+            }}
+            onRetry={() => handleRetryPreview(activeLightboxScreenshot)}
+            onImageError={() => handlePreviewImageError(activeLightboxScreenshot)}
+          />
+        )}
+      </div>
 
       {pendingDelete && (
         <TradeModalShell

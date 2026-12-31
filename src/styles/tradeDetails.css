@@ -1223,7 +1223,36 @@
   border: 1px solid var(--color-gold-border);
 }
 
-/* Pure Full-Screen Chart Screenshot Viewer */
+/* Native Fullscreen Host & Pure Full-Screen Chart Screenshot Viewer */
+.td-ss-viewer-host {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.td-ss-viewer-host--open {
+  background: #050609;
+  pointer-events: auto;
+  z-index: 60;
+}
+
+.td-ss-viewer-host:fullscreen,
+.td-ss-viewer-host:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: #050609;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
 .td-ss-viewer {
   position: fixed;
   inset: 0;

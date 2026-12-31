@@ -10,6 +10,8 @@ export interface ScreenshotLightboxModalProps {
   totalCount: number
   /** Suspends viewer keyboard shortcuts while a nested dialog is open. */
   suspendKeyboard?: boolean
+  /** Optional Escape handler (e.g. Option A native fullscreen exit-before-close). */
+  onEscape?: () => void
   onClose: () => void
   onPrev: () => void
   onNext: () => void
@@ -29,6 +31,7 @@ export const ScreenshotLightboxModal: React.FC<ScreenshotLightboxModalProps> = (
   currentIndex,
   totalCount,
   suspendKeyboard = false,
+  onEscape,
   onClose,
   onPrev,
   onNext,
@@ -42,6 +45,7 @@ export const ScreenshotLightboxModal: React.FC<ScreenshotLightboxModalProps> = (
   const isLast = totalCount <= 1 || currentIndex >= totalCount - 1
 
   const handlersRef = useRef({
+    onEscape,
     onClose,
     onPrev,
     onNext,
@@ -52,6 +56,7 @@ export const ScreenshotLightboxModal: React.FC<ScreenshotLightboxModalProps> = (
 
   useEffect(() => {
     handlersRef.current = {
+      onEscape,
       onClose,
       onPrev,
       onNext,
@@ -59,7 +64,7 @@ export const ScreenshotLightboxModal: React.FC<ScreenshotLightboxModalProps> = (
       isLast,
       suspendKeyboard,
     }
-  }, [onClose, onPrev, onNext, isFirst, isLast, suspendKeyboard])
+  }, [onEscape, onClose, onPrev, onNext, isFirst, isLast, suspendKeyboard])
 
   // Lock background page scroll while open and restore focus & scroll on close.
   useEffect(() => {
@@ -88,7 +93,11 @@ export const ScreenshotLightboxModal: React.FC<ScreenshotLightboxModalProps> = (
       }
       if (event.key === 'Escape') {
         event.preventDefault()
-        current.onClose()
+        if (current.onEscape) {
+          current.onEscape()
+        } else {
+          current.onClose()
+        }
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
         if (!current.isFirst) {
