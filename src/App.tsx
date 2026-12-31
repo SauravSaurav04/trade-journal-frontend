@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuthRoute } from './hooks/useAuthRoute.ts'
 import { useAuthSession } from './hooks/useAuthSession.ts'
 import { DashboardPage } from './pages/DashboardPage.tsx'
+import { EditTradePage } from './pages/EditTradePage.tsx'
 import { LandingPage } from './pages/LandingPage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
 import { SignupPage } from './pages/SignupPage.tsx'
@@ -17,6 +18,7 @@ function App() {
     tradeId,
     navigate,
     navigateToTradeDetails,
+    navigateToEditTrade,
     openLogin,
     openSignup,
     openDashboard,
@@ -25,6 +27,7 @@ function App() {
   const authState = useAuthSession()
   const [loginNotice, setLoginNotice] = useState<AuthNotice | null>(null)
   const [tradesSnapshot, setTradesSnapshot] = useState<TradesPageSnapshot | null>(null)
+  const [tradeDetailNotice, setTradeDetailNotice] = useState<string | null>(null)
   const isAuthOpen = route === 'login' || route === 'signup'
   const protectedView = resolveProtectedRouteView(route, authState)
 
@@ -82,6 +85,38 @@ function App() {
       )
     }
 
+    if (route === 'trade-edit') {
+      return (
+        <EditTradePage
+          key={tradeId ?? 'invalid'}
+          tradeId={tradeId ?? ''}
+          user={authState.user}
+          onNavigate={(next) => {
+            setTradeDetailNotice(null)
+            navigate(next)
+          }}
+          onBackToTrades={() => {
+            setTradeDetailNotice(null)
+            navigate('trades')
+          }}
+          onCancel={() => {
+            setTradeDetailNotice(null)
+            if (tradeId) {
+              navigateToTradeDetails(tradeId)
+            } else {
+              navigate('trades')
+            }
+          }}
+          onSaved={(updated) => {
+            setTradeDetailNotice(
+              `Trade #${updated.tradeNumber} (${updated.instrument}) updated successfully.`,
+            )
+            navigateToTradeDetails(updated.id, { replace: true })
+          }}
+        />
+      )
+    }
+
     if (route === 'trade-details') {
       return (
         <TradeDetailsPage
@@ -89,8 +124,20 @@ function App() {
           tradeId={tradeId ?? ''}
           user={authState.user}
           timezone={tradesSnapshot?.timezone ?? 'UTC'}
-          onNavigate={(next) => navigate(next)}
-          onBackToTrades={() => navigate('trades')}
+          notice={tradeDetailNotice}
+          onDismissNotice={() => setTradeDetailNotice(null)}
+          onNavigate={(next) => {
+            setTradeDetailNotice(null)
+            navigate(next)
+          }}
+          onBackToTrades={() => {
+            setTradeDetailNotice(null)
+            navigate('trades')
+          }}
+          onEditTrade={(id) => {
+            setTradeDetailNotice(null)
+            navigateToEditTrade(id)
+          }}
         />
       )
     }
@@ -101,8 +148,18 @@ function App() {
           user={authState.user}
           initialSnapshot={tradesSnapshot}
           onSnapshotChange={setTradesSnapshot}
-          onViewTradeDetails={(id) => navigateToTradeDetails(id)}
-          onNavigate={(next) => navigate(next)}
+          onViewTradeDetails={(id) => {
+            setTradeDetailNotice(null)
+            navigateToTradeDetails(id)
+          }}
+          onEditTrade={(id) => {
+            setTradeDetailNotice(null)
+            navigateToEditTrade(id)
+          }}
+          onNavigate={(next) => {
+            setTradeDetailNotice(null)
+            navigate(next)
+          }}
         />
       )
     }

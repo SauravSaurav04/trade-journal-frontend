@@ -117,10 +117,12 @@ export type TradesExportParams = Omit<TradesQueryParams, 'page' | 'size'>
 
 /**
  * Partial-update payload matching backend PATCH /api/v1/trades/{tradeId}.
- * Immutable fields (tradeNumber, accountId, userId) and out-of-scope strategyId
- * are intentionally excluded.
+ * Only tradeNumber (and userId) remain immutable.
+ * Omitted fields preserve their persisted values; explicit null clears nullable fields.
  */
 export interface TradeUpdateRequest {
+  accountId?: string
+  strategyId?: string | null
   instrument?: string
   assetClass?: AssetClass
   side?: TradeSide
@@ -133,6 +135,9 @@ export interface TradeUpdateRequest {
   fees?: string
   swapFee?: string
   plannedRisk?: string | null
+  grossPnl?: string | null
+  netPnl?: string | null
+  rMultiple?: string | null
   openedAt?: string
   closedAt?: string | null
   notes?: string | null

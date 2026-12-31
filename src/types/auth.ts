@@ -5,6 +5,7 @@ export type AuthRoute =
   | 'dashboard'
   | 'trades'
   | 'trade-details'
+  | 'trade-edit'
 
 export interface LoginFormValues {
   email: string

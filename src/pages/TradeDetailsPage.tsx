@@ -16,6 +16,9 @@ export interface TradeDetailsPageProps {
   timezone?: string
   onNavigate?: (route: AppWorkspaceRoute) => void
   onBackToTrades: () => void
+  onEditTrade?: (tradeId: string) => void
+  notice?: string | null
+  onDismissNotice?: () => void
   /** Optional preloaded state for deterministic SSR testing. */
   initialState?: {
     status: 'loading' | 'ready' | 'not-found' | 'error'
@@ -76,6 +79,9 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
   timezone = 'UTC',
   onNavigate,
   onBackToTrades,
+  onEditTrade,
+  notice,
+  onDismissNotice,
   initialState,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -260,13 +266,20 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
                 <button
                   type="button"
                   className="td-edit-btn"
-                  disabled
-                  aria-disabled="true"
+                  disabled={isArchived || !onEditTrade}
+                  aria-disabled={isArchived || !onEditTrade ? true : undefined}
                   title={
                     isArchived
                       ? 'Archived accounts are read-only'
-                      : 'Edit Trade page is not part of this step'
+                      : !onEditTrade
+                        ? 'Edit Trade page is not available'
+                        : `Edit trade #${activeTrade.tradeNumber}`
                   }
+                  onClick={() => {
+                    if (!isArchived && onEditTrade) {
+                      onEditTrade(activeTrade.id)
+                    }
+                  }}
                 >
                   {EditPencilIcon}
                   <span>Edit Trade</span>
@@ -274,6 +287,22 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
               </div>
             )}
           </div>
+
+          {notice && (
+            <div className="dash-banner trades-banner--success" role="status" aria-live="polite">
+              <span>{notice}</span>
+              {onDismissNotice && (
+                <button
+                  type="button"
+                  className="trades-banner__dismiss"
+                  aria-label="Dismiss notification"
+                  onClick={onDismissNotice}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Tabs (Overview active, Screenshots & Analysis visual-only) */}
           <div className="td-tabs" role="tablist" aria-label="Trade details sections">

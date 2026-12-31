@@ -1,0 +1,178 @@
+/* ==========================================================================
+   SelfEdge Dedicated Edit Trade Page Styles
+   Strictly scoped under .te-* using tokens from variables.css and reusing
+   .td-panel / .trades-field-* conventions.
+   ========================================================================== */
+
+.te-content {
+  gap: 0.85rem;
+  padding: 0.85rem var(--space-8) 1.5rem;
+}
+
+.te-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.te-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.te-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* Immutable Metadata & Status Strip */
+.te-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  padding: 0.85rem 1.15rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 201, 40, 0.08) 0%,
+    rgba(255, 201, 40, 0.03) 50%,
+    rgba(20, 22, 28, 0.95) 100%
+  );
+  border: 1px solid rgba(255, 201, 40, 0.25);
+}
+
+.te-meta-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.te-meta-item__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.te-meta-item .trades-field__input--compact {
+  width: 100%;
+}
+
+.te-meta-item__value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+/* Form Section Grids */
+.te-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: stretch;
+}
+
+.te-field-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.te-field-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.te-field-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.te-field-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.te-field--span2 {
+  grid-column: span 2;
+}
+
+.te-recalc-note {
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+/* Loading Skeleton */
+.te-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.te-skeleton__meta {
+  height: 70px;
+}
+
+.te-skeleton__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.te-skeleton__card {
+  min-height: 240px;
+}
+
+.te-skeleton__notes {
+  min-height: 120px;
+}
+
+/* Responsive Stacking */
+@media (max-width: 1120px) {
+  .te-sections-grid,
+  .te-skeleton__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .te-field-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .te-meta-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .te-field-grid--3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .te-content {
+    padding: 0.75rem var(--space-4) 1.25rem;
+  }
+
+  .te-meta-strip,
+  .te-field-grid--2,
+  .te-field-grid--3,
+  .te-field-grid--4 {
+    grid-template-columns: 1fr;
+  }
+
+  .te-field--span2 {
+    grid-column: span 1;
+  }
+
+  .te-hero__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

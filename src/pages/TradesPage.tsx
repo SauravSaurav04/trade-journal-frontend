@@ -3,7 +3,6 @@ import {
   DashboardSidebar,
   type AppWorkspaceRoute,
 } from '../components/dashboard/DashboardSidebar.tsx'
-import { TradeEditModal } from '../components/trades/TradeEditModal.tsx'
 import { TradesHeader } from '../components/trades/TradesHeader.tsx'
 import { TradesPagination } from '../components/trades/TradesPagination.tsx'
 import { TradesTable } from '../components/trades/TradesTable.tsx'
@@ -17,7 +16,6 @@ import { useTradesData } from '../hooks/useTradesData.ts'
 import { tradesApi } from '../services/tradesApi.ts'
 import type { TradesViewSnapshot } from '../services/tradesOrchestrator.ts'
 import type { UserResponse } from '../types/auth.ts'
-import type { TradeDetailResponse } from '../types/trades.ts'
 
 export interface TradesPageSnapshot extends TradesViewSnapshot {
   visibleColumns: TradeDataColumnKey[]
@@ -27,6 +25,7 @@ export interface TradesPageProps {
   user: UserResponse | null
   onNavigate?: (route: AppWorkspaceRoute) => void
   onViewTradeDetails?: (tradeId: string) => void
+  onEditTrade?: (tradeId: string) => void
   initialSnapshot?: TradesPageSnapshot | null
   onSnapshotChange?: (snapshot: TradesPageSnapshot) => void
 }
@@ -61,6 +60,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   user,
   onNavigate,
   onViewTradeDetails,
+  onEditTrade,
   initialSnapshot,
   onSnapshotChange,
 }) => {
@@ -70,7 +70,6 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       ? [...initialSnapshot.visibleColumns]
       : createDefaultVisibleColumns(),
   )
-  const [editingTradeId, setEditingTradeId] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null)
   const exportingRef = useRef(false)
@@ -84,37 +83,39 @@ export const TradesPage: React.FC<TradesPageProps> = ({
     setVisibleColumns(createDefaultVisibleColumns())
   }, [])
 
+  const saveCurrentSnapshot = useCallback(() => {
+    onSnapshotChange?.({
+      selectedAccountId: trades.selectedAccountId,
+      dateRange: trades.dateRange,
+      timezone: trades.timezone,
+      appliedCustomRange: trades.appliedCustomRange,
+      search: trades.search,
+      sortBy: trades.sortBy,
+      sortDir: trades.sortDir,
+      page: trades.page,
+      size: trades.size,
+      visibleColumns,
+    })
+  }, [
+    onSnapshotChange,
+    trades.appliedCustomRange,
+    trades.dateRange,
+    trades.page,
+    trades.search,
+    trades.selectedAccountId,
+    trades.size,
+    trades.sortBy,
+    trades.sortDir,
+    trades.timezone,
+    visibleColumns,
+  ])
+
   const handleViewTrade = useCallback(
     (tradeId: string) => {
-      setEditingTradeId(null)
-      onSnapshotChange?.({
-        selectedAccountId: trades.selectedAccountId,
-        dateRange: trades.dateRange,
-        timezone: trades.timezone,
-        appliedCustomRange: trades.appliedCustomRange,
-        search: trades.search,
-        sortBy: trades.sortBy,
-        sortDir: trades.sortDir,
-        page: trades.page,
-        size: trades.size,
-        visibleColumns,
-      })
+      saveCurrentSnapshot()
       onViewTradeDetails?.(tradeId)
     },
-    [
-      onSnapshotChange,
-      onViewTradeDetails,
-      trades.appliedCustomRange,
-      trades.dateRange,
-      trades.page,
-      trades.search,
-      trades.selectedAccountId,
-      trades.size,
-      trades.sortBy,
-      trades.sortDir,
-      trades.timezone,
-      visibleColumns,
-    ],
+    [onViewTradeDetails, saveCurrentSnapshot],
   )
 
   const handleEditTrade = useCallback(
@@ -126,22 +127,10 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         })
         return
       }
-      setEditingTradeId(tradeId)
+      saveCurrentSnapshot()
+      onEditTrade?.(tradeId)
     },
-    [trades.selectedAccount?.archived],
-  )
-
-  const handleTradeSaved = useCallback(
-    (updated: TradeDetailResponse) => {
-      setEditingTradeId(null)
-      setFeedback({
-        tone: 'success',
-        message: `Trade #${updated.tradeNumber} (${updated.instrument}) updated successfully.`,
-      })
-      // Refresh the current page while preserving search, filters, sort, page, size, and columns.
-      trades.refresh()
-    },
-    [trades],
+    [onEditTrade, saveCurrentSnapshot, trades.selectedAccount?.archived],
   )
 
   const awaitingCustomDates = trades.dateRange === 'CUSTOM' && !trades.appliedCustomRange
@@ -354,14 +343,6 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           )}
         </main>
       </div>
-
-      {editingTradeId && (
-        <TradeEditModal
-          tradeId={editingTradeId}
-          onClose={() => setEditingTradeId(null)}
-          onSaved={handleTradeSaved}
-        />
-      )}
     </div>
   )
 }

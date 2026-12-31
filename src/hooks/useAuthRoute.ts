@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AuthRoute } from '../types/auth.ts'
 import {
+  buildEditTradePath,
   buildTradeDetailsPath,
   normalizePathname,
   ROUTE_PATHS,
@@ -11,7 +12,7 @@ import {
 /**
  * Lightweight History API router for the existing SPA setup (no extra dependency).
  * Supports direct URL entry, browser refresh, push/replace navigation, dynamic
- * /trades/:tradeId routes, and back/forward buttons.
+ * /trades/:tradeId and /trades/:tradeId/edit routes, and back/forward buttons.
  */
 export function useAuthRoute() {
   const [match, setMatch] = useState<RouteMatch>(() =>
@@ -30,7 +31,10 @@ export function useAuthRoute() {
   }, [])
 
   const navigate = useCallback(
-    (nextRoute: Exclude<AuthRoute, 'trade-details'>, options?: { replace?: boolean }) => {
+    (
+      nextRoute: Exclude<AuthRoute, 'trade-details' | 'trade-edit'>,
+      options?: { replace?: boolean },
+    ) => {
       const targetPath = ROUTE_PATHS[nextRoute]
       const currentPath = normalizePathname(window.location.pathname)
 
@@ -65,6 +69,24 @@ export function useAuthRoute() {
     [],
   )
 
+  const navigateToEditTrade = useCallback(
+    (tradeId: string, options?: { replace?: boolean }) => {
+      const targetPath = buildEditTradePath(tradeId)
+      const currentPath = normalizePathname(window.location.pathname)
+
+      if (currentPath !== targetPath) {
+        if (options?.replace) {
+          window.history.replaceState({ authRoute: 'trade-edit', tradeId }, '', targetPath)
+        } else {
+          window.history.pushState({ authRoute: 'trade-edit', tradeId }, '', targetPath)
+        }
+      }
+
+      setMatch({ route: 'trade-edit', tradeId })
+    },
+    [],
+  )
+
   const openLogin = useCallback(() => navigate('login'), [navigate])
   const openSignup = useCallback(() => navigate('signup'), [navigate])
   const openDashboard = useCallback(() => navigate('dashboard'), [navigate])
@@ -76,6 +98,7 @@ export function useAuthRoute() {
     tradeId: match.tradeId,
     navigate,
     navigateToTradeDetails,
+    navigateToEditTrade,
     openLogin,
     openSignup,
     openDashboard,

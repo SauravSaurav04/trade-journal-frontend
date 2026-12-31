@@ -1,6 +1,6 @@
 import type { AuthRoute, AuthState } from '../types/auth.ts'
 
-export const ROUTE_PATHS: Record<Exclude<AuthRoute, 'trade-details'>, string> = {
+export const ROUTE_PATHS: Record<Exclude<AuthRoute, 'trade-details' | 'trade-edit'>, string> = {
   landing: '/',
   login: '/login',
   signup: '/signup',
@@ -16,7 +16,12 @@ export interface RouteMatch {
 export type ProtectedRouteView = 'render' | 'loading' | 'redirect-landing'
 
 export function isProtectedRoute(route: AuthRoute): boolean {
-  return route === 'dashboard' || route === 'trades' || route === 'trade-details'
+  return (
+    route === 'dashboard' ||
+    route === 'trades' ||
+    route === 'trade-details' ||
+    route === 'trade-edit'
+  )
 }
 
 export function normalizePathname(pathname: string): string {
@@ -29,6 +34,18 @@ export function normalizePathname(pathname: string): string {
 
 export function buildTradeDetailsPath(tradeId: string): string {
   return `/trades/${encodeURIComponent(tradeId.trim())}`
+}
+
+export function buildEditTradePath(tradeId: string): string {
+  return `/trades/${encodeURIComponent(tradeId.trim())}/edit`
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
 }
 
 export function resolveRouteMatch(pathname: string): RouteMatch {
@@ -46,13 +63,13 @@ export function resolveRouteMatch(pathname: string): RouteMatch {
     return { route: 'trades', tradeId: null }
   }
   if (normalized.startsWith('/trades/')) {
-    const rawSegment = normalized.slice('/trades/'.length)
-    if (rawSegment && !rawSegment.includes('/')) {
-      try {
-        return { route: 'trade-details', tradeId: decodeURIComponent(rawSegment) }
-      } catch {
-        return { route: 'trade-details', tradeId: rawSegment }
-      }
+    const rest = normalized.slice('/trades/'.length)
+    const parts = rest.split('/')
+    if (parts.length === 2 && parts[0] && parts[1] === 'edit') {
+      return { route: 'trade-edit', tradeId: decodeSegment(parts[0]) }
+    }
+    if (parts.length === 1 && parts[0]) {
+      return { route: 'trade-details', tradeId: decodeSegment(parts[0]) }
     }
   }
   return { route: 'landing', tradeId: null }
@@ -67,8 +84,8 @@ export function resolveRoute(pathname: string): AuthRoute {
  * the in-memory authentication/session restoration state.
  *
  * - Public routes ('landing', 'login', 'signup') always render directly.
- * - Protected routes ('/dashboard', '/trades', '/trades/:tradeId') wait in 'loading'
- *   while session restoration is in progress so no content flashes prematurely.
+ * - Protected routes ('/dashboard', '/trades', '/trades/:tradeId', '/trades/:tradeId/edit')
+ *   wait in 'loading' while session restoration is in progress so no content flashes.
  * - Authenticated users can render protected routes.
  * - Unauthenticated or failed restoration silently redirects to '/'.
  */
