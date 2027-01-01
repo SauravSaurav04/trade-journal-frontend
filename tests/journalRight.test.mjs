@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { afterEach, describe, it } from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -338,5 +339,26 @@ describe('Phase 5 CSV export utility reuse & unpaginated filtering', () => {
     } finally {
       await close()
     }
+  })
+})
+
+describe('Phase 2 Right Review compact layout CSS contracts', () => {
+  it('uses compact card spacing while preserving overflow-y auto fallback and action bar spacing', async () => {
+    const css = await readFile(new URL('../src/styles/journal.css', import.meta.url), 'utf8')
+
+    // Preserves usable scrolling on short viewports (never hides overflow on review scroll container)
+    assert.match(css, /\.journal-review__scroll\s*\{[^}]*overflow-y:\s*auto;/s)
+    assert.doesNotMatch(css, /\.journal-review__scroll\s*\{[^}]*overflow-y:\s*hidden;/s)
+
+    // Compact layout rules for all 4 review cards
+    assert.match(css, /\.journal-review-card\s*\{[^}]*padding:\s*0\.62rem\s+0\.78rem;[^}]*gap:\s*0\.44rem;/s)
+    assert.match(css, /\.journal-review-card__header\s*\{[^}]*flex-wrap:\s*wrap;[^}]*align-items:\s*center;[^}]*justify-content:\s*space-between;/s)
+    assert.match(css, /\.journal-review-card__criteria\s*\{[^}]*gap:\s*0\.32rem;/s)
+    assert.match(css, /\.journal-criterion\s*\{[^}]*gap:\s*0\.16rem;/s)
+    assert.match(css, /\.journal-criterion__track\s*\{[^}]*height:\s*4px;/s)
+    assert.match(css, /\.journal-insight-card__empty\s*\{\s*min-height:\s*40px;\s*\}/)
+
+    // Bottom action bar remains non-shrinking and un-clipped
+    assert.match(css, /\.journal-actions-bar\s*\{[^}]*flex:\s*0\s+0\s+auto;/s)
   })
 })

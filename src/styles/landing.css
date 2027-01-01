@@ -116,6 +116,7 @@
 .selfedge-logo__text {
   font-family: var(--font-display);
   font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.03em;
   display: inline-flex;
   align-items: baseline;
@@ -131,6 +132,8 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  padding: 0 0.06em 0.14em 0;
+  margin-bottom: -0.14em;
 }
 
 .selfedge-logo--sm .selfedge-logo__mark {
