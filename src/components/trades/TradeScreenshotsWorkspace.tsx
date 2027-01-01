@@ -33,6 +33,7 @@ export interface TradeScreenshotsWorkspaceProps {
   tradeId: string
   tradeNumber?: number
   instrument?: string
+  readOnly?: boolean
   onCountsChange?: (counts: { entryTotal: number; exitTotal: number }) => void
   /** Optional preloaded state for deterministic SSR testing. */
   initialState?: {
@@ -88,6 +89,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
   tradeId,
   tradeNumber,
   instrument,
+  readOnly = false,
   onCountsChange,
   initialState,
 }) => {
@@ -272,7 +274,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
       incomingFiles: File[],
       source: 'picker' | 'paste',
     ) => {
-      if (incomingFiles.length === 0) return
+      if (readOnly || incomingFiles.length === 0) return
 
       setSectionErrors((prev) => ({ ...prev, [category]: null }))
       setSectionNotices((prev) => ({ ...prev, [category]: null }))
@@ -336,12 +338,12 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
         [category]: `${actionLabel} ${count} ${count === 1 ? 'screenshot' : 'screenshots'} to ${timeframe}.`,
       }))
     },
-    [tradeId, applyCountsFromResponse],
+    [tradeId, readOnly, applyCountsFromResponse],
   )
 
   // Direct Ctrl + V clipboard paste listener (no Paste button required)
   useEffect(() => {
-    if (status !== 'ready') return
+    if (status !== 'ready' || readOnly) return
 
     const handlePaste = (event: ClipboardEvent) => {
       if (lightboxId || pendingDelete) {
@@ -388,7 +390,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
     return () => {
       window.removeEventListener('paste', handlePaste)
     }
-  }, [status, lightboxId, pendingDelete, handleUploadFiles])
+  }, [status, readOnly, lightboxId, pendingDelete, handleUploadFiles])
 
   const handleDownloadAll = useCallback(
     async (category: ScreenshotCategory) => {
@@ -434,7 +436,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
   )
 
   const handleConfirmDelete = useCallback(async () => {
-    if (!pendingDelete) return
+    if (!pendingDelete || readOnly) return
     setIsDeleting(true)
     setDeleteError(null)
 
@@ -484,6 +486,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
     }))
   }, [
     pendingDelete,
+    readOnly,
     tradeId,
     screenshots,
     entryCounts,
@@ -624,6 +627,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
         errorMessage={sectionErrors.ENTRY}
         noticeMessage={sectionNotices.ENTRY}
         isDownloading={downloading.ENTRY}
+        readOnly={readOnly}
         onActivateSection={() => setActivePasteCategory('ENTRY')}
         onSelectTimeframe={(tf) => {
           setEntryTimeframe(tf)
@@ -658,6 +662,7 @@ export const TradeScreenshotsWorkspace: React.FC<TradeScreenshotsWorkspaceProps>
         errorMessage={sectionErrors.EXIT}
         noticeMessage={sectionNotices.EXIT}
         isDownloading={downloading.EXIT}
+        readOnly={readOnly}
         onActivateSection={() => setActivePasteCategory('EXIT')}
         onSelectTimeframe={(tf) => {
           setExitTimeframe(tf)

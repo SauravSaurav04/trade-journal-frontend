@@ -24,6 +24,7 @@ export interface ScreenshotSectionPanelProps {
   errorMessage: string | null
   noticeMessage: string | null
   isDownloading: boolean
+  readOnly?: boolean
   onActivateSection: () => void
   onSelectTimeframe: (timeframe: ScreenshotTimeframe) => void
   onSelectFiles: (files: File[]) => void
@@ -106,6 +107,7 @@ export const ScreenshotSectionPanel: React.FC<ScreenshotSectionPanelProps> = ({
   errorMessage,
   noticeMessage,
   isDownloading,
+  readOnly = false,
   onActivateSection,
   onSelectTimeframe,
   onSelectFiles,
@@ -172,7 +174,7 @@ export const ScreenshotSectionPanel: React.FC<ScreenshotSectionPanelProps> = ({
               >
                 {totalCount} {totalCount === 1 ? 'file' : 'files'}
               </span>
-              {isActivePasteTarget && (
+              {!readOnly && isActivePasteTarget && (
                 <span className="td-ss-paste-badge" title="Press Ctrl + V to paste a chart screenshot into this section">
                   Paste target · Ctrl+V
                 </span>
@@ -202,15 +204,17 @@ export const ScreenshotSectionPanel: React.FC<ScreenshotSectionPanelProps> = ({
             <span>{isDownloading ? 'Preparing...' : 'Download All'}</span>
           </button>
 
-          <button
-            type="button"
-            className="td-ss-btn td-ss-btn--gold"
-            disabled={isUploading}
-            onClick={handleOpenFilePicker}
-          >
-            {UploadPlusIcon}
-            <span>Add Screenshots</span>
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="td-ss-btn td-ss-btn--gold"
+              disabled={isUploading}
+              onClick={handleOpenFilePicker}
+            >
+              {UploadPlusIcon}
+              <span>Add Screenshots</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -312,9 +316,17 @@ export const ScreenshotSectionPanel: React.FC<ScreenshotSectionPanelProps> = ({
             No {selectedTimeframe} screenshots yet
           </p>
           <p className="td-ss-empty__hint">
-            Capture a chart with <kbd>Win + Shift + S</kbd> and press <kbd>Ctrl + V</kbd> to
-            paste directly into <strong>{title} ({selectedTimeframe})</strong>, or click{' '}
-            <strong>Add Screenshots</strong> (PNG, JPG, JPEG · max 10 MB).
+            {readOnly ? (
+              <>
+                No {selectedTimeframe} screenshots were recorded for this archived account.
+              </>
+            ) : (
+              <>
+                Capture a chart with <kbd>Win + Shift + S</kbd> and press <kbd>Ctrl + V</kbd> to
+                paste directly into <strong>{title} ({selectedTimeframe})</strong>, or click{' '}
+                <strong>Add Screenshots</strong> (PNG, JPG, JPEG · max 10 MB).
+              </>
+            )}
           </p>
         </div>
       ) : (
@@ -414,19 +426,21 @@ export const ScreenshotSectionPanel: React.FC<ScreenshotSectionPanelProps> = ({
                     >
                       {EyeIcon}
                     </button>
-                    <button
-                      type="button"
-                      className="td-ss-icon-btn td-ss-icon-btn--danger"
-                      title="Delete screenshot"
-                      aria-label={`Delete ${shot.originalFilename}`}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onActivateSection()
-                        onRequestDelete(shot)
-                      }}
-                    >
-                      {TrashIcon}
-                    </button>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="td-ss-icon-btn td-ss-icon-btn--danger"
+                        title="Delete screenshot"
+                        aria-label={`Delete ${shot.originalFilename}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onActivateSection()
+                          onRequestDelete(shot)
+                        }}
+                      >
+                        {TrashIcon}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

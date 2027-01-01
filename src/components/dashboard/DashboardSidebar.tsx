@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { Logo } from '../common/Logo.tsx'
 
-export type AppWorkspaceRoute = 'dashboard' | 'trades'
+export type AppWorkspaceRoute = 'dashboard' | 'trades' | 'journal'
 
 export interface DashboardSidebarProps {
   isMobileOpen: boolean
@@ -27,7 +27,7 @@ interface NavItem {
 const SIDEBAR_ITEMS: readonly NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', enabled: true, route: 'dashboard' },
   { id: 'trades', label: 'Trades', enabled: true, route: 'trades' },
-  { id: 'journal', label: 'Journal', enabled: false },
+  { id: 'journal', label: 'Journal', enabled: true, route: 'journal' },
   { id: 'analytics', label: 'Analytics', enabled: false },
   { id: 'ai-mentor', label: 'AI Mentor', enabled: false },
   { id: 'reports', label: 'Reports', enabled: false },

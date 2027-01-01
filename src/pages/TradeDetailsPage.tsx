@@ -402,6 +402,7 @@ export const TradeDetailsPage: React.FC<TradeDetailsPageProps> = ({
               tradeId={activeTrade.id}
               tradeNumber={activeTrade.tradeNumber}
               instrument={activeTrade.instrument}
+              readOnly={isArchived}
               onCountsChange={({ entryTotal, exitTotal }) =>
                 setScreenshotTotal(entryTotal + exitTotal)
               }

@@ -16,6 +16,7 @@ import { useTradesData } from '../hooks/useTradesData.ts'
 import { tradesApi } from '../services/tradesApi.ts'
 import type { TradesViewSnapshot } from '../services/tradesOrchestrator.ts'
 import type { UserResponse } from '../types/auth.ts'
+import { buildFallbackCsvFilename, triggerBlobDownload } from '../utils/csvDownload.ts'
 
 export interface TradesPageSnapshot extends TradesViewSnapshot {
   visibleColumns: TradeDataColumnKey[]
@@ -33,27 +34,6 @@ export interface TradesPageProps {
 interface FeedbackBanner {
   tone: 'success' | 'error'
   message: string
-}
-
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const objectUrl = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = objectUrl
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
-}
-
-function buildFallbackCsvFilename(accountName: string | undefined): string {
-  const slug = (accountName ?? 'account')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  const dateStamp = new Date().toISOString().slice(0, 10)
-  return `trades-${slug || 'account'}-${dateStamp}.csv`
 }
 
 export const TradesPage: React.FC<TradesPageProps> = ({
