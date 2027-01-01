@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import type { AppWorkspaceRoute } from './components/dashboard/DashboardSidebar.tsx'
+import { WorkspaceSidebarProvider } from './components/dashboard/WorkspaceSidebarContext.tsx'
 import { useAuthRoute } from './hooks/useAuthRoute.ts'
 import { useAuthSession } from './hooks/useAuthSession.ts'
 import { LandingPage } from './pages/LandingPage.tsx'
@@ -114,8 +116,19 @@ function App() {
       )
     }
 
+    const handleWorkspaceNavigate = (next: AppWorkspaceRoute) => {
+      setTradeDetailNotice(null)
+      if (next === 'dashboard') {
+        openDashboard()
+        return
+      }
+      navigate(next)
+    }
+
     const wrapLazy = (element: React.ReactNode) => (
-      <Suspense fallback={<RouteLoadingFallback />}>{element}</Suspense>
+      <WorkspaceSidebarProvider>
+        <Suspense fallback={<RouteLoadingFallback />}>{element}</Suspense>
+      </WorkspaceSidebarProvider>
     )
 
     if (route === 'trade-edit') {
@@ -124,10 +137,7 @@ function App() {
           key={tradeId ?? 'invalid'}
           tradeId={tradeId ?? ''}
           user={authState.user}
-          onNavigate={(next) => {
-            setTradeDetailNotice(null)
-            navigate(next)
-          }}
+          onNavigate={handleWorkspaceNavigate}
           onBackToTrades={() => {
             setTradeDetailNotice(null)
             navigate('trades')
@@ -159,10 +169,7 @@ function App() {
           timezone={tradesSnapshot?.timezone ?? 'UTC'}
           notice={tradeDetailNotice}
           onDismissNotice={() => setTradeDetailNotice(null)}
-          onNavigate={(next) => {
-            setTradeDetailNotice(null)
-            navigate(next)
-          }}
+          onNavigate={handleWorkspaceNavigate}
           onBackToTrades={() => {
             setTradeDetailNotice(null)
             navigate('trades')
@@ -181,10 +188,7 @@ function App() {
           key={tradeId ?? 'invalid'}
           tradeId={tradeId ?? ''}
           user={authState.user}
-          onNavigate={(next) => {
-            setTradeDetailNotice(null)
-            navigate(next)
-          }}
+          onNavigate={handleWorkspaceNavigate}
           onBackToJournal={() => {
             setTradeDetailNotice(null)
             navigate('journal')
@@ -216,10 +220,7 @@ function App() {
             setTradeDetailNotice(null)
             navigateToEditJournal(id)
           }}
-          onNavigate={(next) => {
-            setTradeDetailNotice(null)
-            navigate(next)
-          }}
+          onNavigate={handleWorkspaceNavigate}
         />,
       )
     }
@@ -238,16 +239,13 @@ function App() {
             setTradeDetailNotice(null)
             navigateToEditTrade(id)
           }}
-          onNavigate={(next) => {
-            setTradeDetailNotice(null)
-            navigate(next)
-          }}
+          onNavigate={handleWorkspaceNavigate}
         />,
       )
     }
 
     return wrapLazy(
-      <DashboardPage user={authState.user} onNavigate={(next) => navigate(next)} />,
+      <DashboardPage user={authState.user} onNavigate={handleWorkspaceNavigate} />,
     )
   }
 

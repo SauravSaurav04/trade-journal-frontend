@@ -1,4 +1,14 @@
-import React, { useEffect } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+import { ROUTE_PATHS } from '../../utils/authRoute.ts'
+import {
+  DEFAULT_SIDEBAR_STATE,
+  getSidebarToggleMeta,
+  isSidebarExpanded,
+  shouldHandleSpaLinkClick,
+  toggleSidebarPinned,
+  type SidebarState,
+} from '../../utils/sidebarState.ts'
+import { useOptionalWorkspaceSidebar } from '../../hooks/useWorkspaceSidebar.ts'
 import { Logo } from '../common/Logo.tsx'
 
 export type AppWorkspaceRoute = 'dashboard' | 'trades' | 'journal'
@@ -99,6 +109,24 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   activeRoute = 'dashboard',
   onNavigate,
 }) => {
+  const sharedSidebar = useOptionalWorkspaceSidebar()
+  const [localState, setLocalState] = useState<SidebarState>(DEFAULT_SIDEBAR_STATE)
+
+  const handleLocalTogglePinned = useCallback(() => {
+    setLocalState((prev) => toggleSidebarPinned(prev))
+  }, [])
+
+  const isPinned = sharedSidebar ? sharedSidebar.isPinned : localState.isPinned
+  const isExpanded = sharedSidebar
+    ? sharedSidebar.isExpanded
+    : isSidebarExpanded(localState)
+  const togglePinned = sharedSidebar
+    ? sharedSidebar.togglePinned
+    : handleLocalTogglePinned
+
+  const toggleMeta = getSidebarToggleMeta(isPinned)
+  const sidebarStateName = isPinned ? 'pinned' : 'collapsed'
+
   useEffect(() => {
     if (!isMobileOpen) {
       return
@@ -112,6 +140,33 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isMobileOpen, onCloseMobile])
 
+  const handleNavClick = (targetRoute: AppWorkspaceRoute, isCurrent: boolean) => {
+    if (!isCurrent && onNavigate) {
+      onNavigate(targetRoute)
+    }
+    onCloseMobile()
+  }
+
+  const handleBrandClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!shouldHandleSpaLinkClick(event)) {
+      return
+    }
+    event.preventDefault()
+    if (onNavigate) {
+      onNavigate('dashboard')
+    }
+    onCloseMobile()
+  }
+
+  const sidebarClasses = [
+    'dash-sidebar',
+    isExpanded ? 'dash-sidebar--expanded' : '',
+    isPinned ? 'dash-sidebar--pinned' : '',
+    isMobileOpen ? 'dash-sidebar--open' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <>
       {isMobileOpen && (
@@ -122,69 +177,100 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         />
       )}
 
-      <aside
-        className={`dash-sidebar${isMobileOpen ? ' dash-sidebar--open' : ''}`}
-        aria-label="Dashboard sidebar"
-      >
-        <div className="dash-sidebar__brand">
-          <div className="dash-sidebar__logo" aria-label="SelfEdge">
-            <Logo size="md" />
+      <div className="dash-sidebar-slot">
+        <aside
+          className={sidebarClasses}
+          aria-label="Dashboard sidebar"
+          data-sidebar-state={sidebarStateName}
+        >
+          <div className="dash-sidebar__brand">
+            <a
+              href={ROUTE_PATHS.dashboard}
+              className="dash-sidebar__brand-link"
+              aria-label="Go to Dashboard"
+              title="Go to Dashboard"
+              onClick={handleBrandClick}
+            >
+              <Logo size="md" />
+            </a>
+            <button
+              type="button"
+              className="dash-sidebar__close"
+              onClick={onCloseMobile}
+              aria-label="Close navigation menu"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
-          <button
-            type="button"
-            className="dash-sidebar__close"
-            onClick={onCloseMobile}
-            aria-label="Close navigation menu"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
 
-        <nav className="dash-sidebar__nav" aria-label="Workspace navigation">
-          <ul className="dash-sidebar__list">
-            {SIDEBAR_ITEMS.map((item) => {
-              const isCurrent = item.route === activeRoute
-              return (
-                <li key={item.id}>
-                  {item.enabled && item.route ? (
-                    <button
-                      type="button"
-                      className={`dash-nav-item${isCurrent ? ' dash-nav-item--active' : ''}`}
-                      aria-current={isCurrent ? 'page' : undefined}
-                      onClick={() => {
-                        if (!isCurrent && onNavigate) {
-                          onNavigate(item.route!)
-                        }
-                        onCloseMobile()
-                      }}
-                    >
-                      <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
-                      <span className="dash-nav-item__label">{item.label}</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="dash-nav-item dash-nav-item--disabled"
-                      disabled
-                      aria-disabled="true"
-                      title={`${item.label} will be available in an upcoming phase`}
-                    >
-                      <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
-                      <span className="dash-nav-item__label">{item.label}</span>
-                    </button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
+          <nav className="dash-sidebar__nav" aria-label="Workspace navigation">
+            <ul className="dash-sidebar__list">
+              {SIDEBAR_ITEMS.map((item) => {
+                const isCurrent = item.route === activeRoute
+                return (
+                  <li key={item.id}>
+                    {item.enabled && item.route ? (
+                      <button
+                        type="button"
+                        className={`dash-nav-item${isCurrent ? ' dash-nav-item--active' : ''}`}
+                        aria-current={isCurrent ? 'page' : undefined}
+                        aria-label={item.label}
+                        title={isExpanded ? undefined : item.label}
+                        onClick={() => handleNavClick(item.route!, isCurrent)}
+                      >
+                        <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
+                        <span className="dash-nav-item__label">{item.label}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="dash-nav-item dash-nav-item--disabled"
+                        disabled
+                        aria-disabled="true"
+                        aria-label={item.label}
+                        title={`${item.label} will be available in an upcoming phase`}
+                      >
+                        <span className="dash-nav-item__icon">{renderNavIcon(item.id)}</span>
+                        <span className="dash-nav-item__label">{item.label}</span>
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
 
-        <div className="dash-sidebar__footer">
-          <p className="dash-sidebar__tagline">Know your edge. Trade with discipline.</p>
-        </div>
-      </aside>
+          <div className="dash-sidebar__footer">
+            <p className="dash-sidebar__tagline">Know your edge. Trade with discipline.</p>
+            <button
+              type="button"
+              className="dash-sidebar__toggle"
+              aria-label={toggleMeta.ariaLabel}
+              aria-expanded={isExpanded}
+              aria-pressed={isPinned}
+              title={toggleMeta.title}
+              onClick={togglePinned}
+            >
+              <span className="dash-sidebar__toggle-icon" aria-hidden="true">
+                {isPinned ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 5v14" />
+                    <path d="M18 7l-5 5 5 5" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 5v14" />
+                    <path d="M13 7l5 5-5 5" />
+                  </svg>
+                )}
+              </span>
+              <span className="dash-sidebar__toggle-label">{toggleMeta.visibleLabel}</span>
+            </button>
+          </div>
+        </aside>
+      </div>
     </>
   )
 }
