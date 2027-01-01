@@ -349,4 +349,21 @@ describe('Phase 1 dashboard.css responsive & motion contracts', () => {
     assert.match(css, /@media\s*\(max-width:\s*960px\)[\s\S]*?\.dash-sidebar--open\s*\{\s*transform:\s*translateX\(0\);/)
     assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/)
   })
+
+  it('aligns sidebar brand divider and main header divider via shared --dash-header-height token', async () => {
+    const css = await readFile(new URL('../src/styles/dashboard.css', import.meta.url), 'utf8')
+    assert.match(css, /--dash-header-height:\s*68px;/)
+    assert.match(css, /\.dash-sidebar\s*\{[^}]*padding:\s*0\s+12px\s+var\(--space-4\);/s)
+    assert.match(css, /\.dash-sidebar__brand\s*\{[^}]*height:\s*var\(--dash-header-height\);/s)
+    assert.match(css, /\.dash-header\s*\{[^}]*min-height:\s*var\(--dash-header-height\);/s)
+    assert.match(css, /\.dash-header\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/s)
+    assert.match(css, /\.dash-header__bar\s*\{[^}]*width:\s*100%;/s)
+  })
+
+  it('prevents descender and right-edge clipping on the SelfEdge gradient wordmark', async () => {
+    const landingCss = await readFile(new URL('../src/styles/landing.css', import.meta.url), 'utf8')
+    assert.match(landingCss, /\.selfedge-logo__text\s*\{[^}]*line-height:\s*1\.2;/s)
+    assert.match(landingCss, /\.selfedge-logo__edge\s*\{[^}]*padding:\s*0\s+0\.06em\s+0\.14em\s+0;/s)
+    assert.match(landingCss, /\.selfedge-logo__edge\s*\{[^}]*margin-bottom:\s*-0\.14em;/s)
+  })
 })
