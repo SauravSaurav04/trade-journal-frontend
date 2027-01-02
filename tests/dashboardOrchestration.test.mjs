@@ -104,6 +104,7 @@ function makeSummary(accountId, overrides = {}) {
     riskRewardRatio: '1.5000',
     profitFactor: '1.8000',
     profitFactorInfinite: false,
+    totalTrades: 5,
     totalClosedTrades: 4,
     openTradesCount: 1,
     performance: {
@@ -407,7 +408,7 @@ describe('dashboard account selection and orchestration', () => {
       assert.equal(log.length, 6)
       assert.deepEqual(
         log.slice(1).map((e) => e.params?.dateRange ?? 'NO_DATE'),
-        ['TODAY', 'TODAY', 'TODAY', 'TODAY', 'NO_DATE'],
+        ['ALL_TIME', 'ALL_TIME', 'ALL_TIME', 'ALL_TIME', 'NO_DATE'],
       )
       assert.deepEqual(
         log.slice(1, 5).map((e) => e.params?.timezone),
@@ -532,17 +533,17 @@ describe('dashboard account selection and orchestration', () => {
       instance.selectAccount(ACTIVE_ID_2)
       await flushMicrotasks()
 
-      assert.ok(abortedSignals.includes(`${ACTIVE_ID_1}:TODAY`))
+      assert.ok(abortedSignals.includes(`${ACTIVE_ID_1}:ALL_TIME`))
 
       // Resolve account 2 first, then stale account 1 late
-      pendingSummaries.get(`${ACTIVE_ID_2}:TODAY`)({
+      pendingSummaries.get(`${ACTIVE_ID_2}:ALL_TIME`)({
         ok: true,
         status: 200,
         data: makeSummary(ACTIVE_ID_2, { netPnl: '999.0000' }),
       })
       await flushMicrotasks()
 
-      pendingSummaries.get(`${ACTIVE_ID_1}:TODAY`)({
+      pendingSummaries.get(`${ACTIVE_ID_1}:ALL_TIME`)({
         ok: true,
         status: 200,
         data: makeSummary(ACTIVE_ID_1, { netPnl: '-500.0000' }),

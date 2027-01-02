@@ -160,7 +160,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
           <div className="dash-pnl-card__state-icon">{EmptyChartIcon}</div>
           <p className="dash-pnl-card__state-title">No closed trades in this period</p>
           <p className="dash-pnl-card__state-message">
-            Individual closed trade P&amp;L points will appear sequentially once trades close.
+            Cumulative closed trade P&amp;L points will appear sequentially once trades close.
           </p>
         </div>
       )}
@@ -170,7 +170,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
           <div className="dash-pnl-card__state-icon">{EmptyChartIcon}</div>
           <p className="dash-pnl-card__state-title">P&amp;L curve unavailable</p>
           <p className="dash-pnl-card__state-message">
-            {tradePnlCurve.error ?? 'Unable to display individual trade P&L data right now.'}
+            {tradePnlCurve.error ?? 'Unable to display trade P&L data right now.'}
           </p>
         </div>
       )}
@@ -184,7 +184,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
           <p className="dash-pnl-card__state-message">
             {awaitingCustomDates
               ? 'Choose both a start date and an end date to load your trade P&L curve.'
-              : 'Individual trade P&L results will appear once data loads.'}
+              : 'Cumulative trade P&L results will appear once data loads.'}
           </p>
         </div>
       )}
@@ -203,7 +203,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
             className="dash-pnl-chart__svg"
             viewBox={`0 0 ${CHART_VIEWBOX_WIDTH} ${CHART_VIEWBOX_HEIGHT}`}
             role="img"
-            aria-label={`Individual trade P&L curve showing ${geometry.points.length} closed ${
+            aria-label={`Cumulative trade P&L curve showing ${geometry.points.length} closed ${
               geometry.points.length === 1 ? 'trade' : 'trades'
             }`}
             data-trade-pnl-chart="svg"
@@ -299,12 +299,14 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
               />
             )}
 
-            {/* Interactive individual trade points */}
+            {/* Interactive trade points */}
             <g className="dash-pnl-chart__points">
               {geometry.points.map((point) => {
                 const isActive = activeIndex === point.index
                 const isVisibleDot = showPermanentDots || geometry.isSinglePoint || isActive
-                const ariaDescription = `Trade ${point.tradeLabel} ${point.instrument}: Net P&L ${point.formattedNetPnl}, closed ${point.closingDateLabel}`
+                const closedPart =
+                  point.closedAt !== null ? `, closed ${point.closingDateLabel}` : ''
+                const ariaDescription = `Trade ${point.tradeLabel} ${point.instrument}: Cumulative P&L ${point.formattedCumulativePnl}, Net P&L ${point.formattedNetPnl}${closedPart}`
 
                 return (
                   <g
@@ -318,6 +320,7 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
                     data-trade-id={point.id}
                     data-trade-instrument={point.instrument}
                     data-trade-net-pnl={point.formattedNetPnl}
+                    data-trade-cumulative-pnl={point.formattedCumulativePnl}
                     onMouseEnter={() => setActiveIndex(point.index)}
                     onPointerEnter={() => setActiveIndex(point.index)}
                     onFocus={() => setActiveIndex(point.index)}
@@ -366,6 +369,17 @@ export const TradePnlCurveCard: React.FC<TradePnlCurveCardProps> = ({
                 <span className="dash-pnl-tooltip__trades">{activePoint.instrument}</span>
               </div>
               <dl className="dash-pnl-tooltip__rows">
+                <div className="dash-pnl-tooltip__row">
+                  <dt>Cumulative P&amp;L</dt>
+                  <dd
+                    data-tooltip-cumulative-pnl="true"
+                    className={`dash-pnl-tooltip__value ${getValueToneClass(
+                      activePoint.cumulativeSign,
+                    )}`}
+                  >
+                    {activePoint.formattedCumulativePnl}
+                  </dd>
+                </div>
                 <div className="dash-pnl-tooltip__row">
                   <dt>Net P&amp;L</dt>
                   <dd

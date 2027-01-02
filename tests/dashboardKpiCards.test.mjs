@@ -100,6 +100,7 @@ function makeSummary(accountId, overrides = {}) {
     riskRewardRatio: '1.30',
     profitFactor: '2.27',
     profitFactorInfinite: false,
+    totalTrades: 14,
     totalClosedTrades: 12,
     openTradesCount: 2,
     performance: {
@@ -294,7 +295,7 @@ describe('DashboardKpiCards component', () => {
       )
 
       assert.equal(extractKpiValue(html, 'net-pnl'), '+$1,245.50')
-      assert.equal(extractKpiSubtitle(html, 'net-pnl'), '12 closed trades')
+      assert.equal(extractKpiSubtitle(html, 'net-pnl'), '14 trades · 12 closed · 2 open')
       assert.match(extractKpiCardTag(html, 'net-pnl'), /dash-kpi-card--positive/)
 
       assert.equal(extractKpiValue(html, 'win-rate'), '58.33%')
@@ -313,7 +314,12 @@ describe('DashboardKpiCards component', () => {
         React.createElement(DashboardKpiCards, {
           summary: {
             status: 'success',
-            data: makeSummary(ACCOUNT_USD_ID, { netPnl: '0.0025', totalClosedTrades: 1 }),
+            data: makeSummary(ACCOUNT_USD_ID, {
+              netPnl: '0.0025',
+              totalTrades: 1,
+              totalClosedTrades: 1,
+              openTradesCount: 0,
+            }),
             error: null,
           },
           currency: 'USD',
@@ -321,8 +327,28 @@ describe('DashboardKpiCards component', () => {
         }),
       )
       assert.equal(extractKpiValue(positiveHtml, 'net-pnl'), '+$0.0025')
-      assert.equal(extractKpiSubtitle(positiveHtml, 'net-pnl'), '1 closed trade')
+      assert.equal(extractKpiSubtitle(positiveHtml, 'net-pnl'), '1 trade · 1 closed · 0 open')
       assert.match(extractKpiCardTag(positiveHtml, 'net-pnl'), /dash-kpi-card--positive/)
+
+      // Mixed trade count example (4 total: 3 closed, 1 open)
+      const mixedHtml = renderToStaticMarkup(
+        React.createElement(DashboardKpiCards, {
+          summary: {
+            status: 'success',
+            data: makeSummary(ACCOUNT_USD_ID, {
+              netPnl: '60.0000',
+              totalTrades: 4,
+              totalClosedTrades: 3,
+              openTradesCount: 1,
+            }),
+            error: null,
+          },
+          currency: 'USD',
+          awaitingCustomDates: false,
+        }),
+      )
+      assert.equal(extractKpiValue(mixedHtml, 'net-pnl'), '+$60.00')
+      assert.equal(extractKpiSubtitle(mixedHtml, 'net-pnl'), '4 trades · 3 closed · 1 open')
 
       const negativeHtml = renderToStaticMarkup(
         React.createElement(DashboardKpiCards, {
@@ -348,7 +374,9 @@ describe('DashboardKpiCards component', () => {
               riskRewardRatio: null,
               profitFactor: null,
               profitFactorInfinite: false,
+              totalTrades: 0,
               totalClosedTrades: 0,
+              openTradesCount: 0,
             }),
             error: null,
           },
@@ -357,7 +385,7 @@ describe('DashboardKpiCards component', () => {
         }),
       )
       assert.equal(extractKpiValue(zeroHtml, 'net-pnl'), '$0.00')
-      assert.equal(extractKpiSubtitle(zeroHtml, 'net-pnl'), 'No closed trades')
+      assert.equal(extractKpiSubtitle(zeroHtml, 'net-pnl'), '0 trades · 0 closed · 0 open')
       assert.match(extractKpiCardTag(zeroHtml, 'net-pnl'), /dash-kpi-card--neutral/)
       assert.doesNotMatch(extractKpiCardTag(zeroHtml, 'net-pnl'), /dash-kpi-card--muted/)
     } finally {
@@ -701,7 +729,7 @@ describe('DashboardPage and orchestrator integration for KPI cards', () => {
             data: { accounts: [ACCOUNT_USD] },
           }),
           getSummary: async (params) => {
-            if (params.dateRange === 'TODAY') {
+            if (params.dateRange === 'ALL_TIME') {
               return {
                 ok: true,
                 data: makeSummary(ACCOUNT_USD_ID, {

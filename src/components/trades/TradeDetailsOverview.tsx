@@ -269,7 +269,16 @@ export const TradeDetailsOverview: React.FC<TradeDetailsOverviewProps> = ({
         </span>
       ),
     },
-    { key: 'entryPrice', icon: 'entry', label: 'Entry Price', value: formatTradePrice(trade.entryPrice) },
+    {
+      key: 'entryPrice',
+      icon: 'entry',
+      label: 'Entry Price',
+      value: (
+        <span className={trade.entryPrice ? undefined : 'td-val--muted'}>
+          {formatTradePrice(trade.entryPrice)}
+        </span>
+      ),
+    },
     {
       key: 'exitPrice',
       icon: 'exit',
@@ -301,13 +310,22 @@ export const TradeDetailsOverview: React.FC<TradeDetailsOverviewProps> = ({
         </span>
       ),
     },
-    { key: 'fees', icon: 'coin', label: 'Fee', value: formatCurrencyBalance(trade.fees, trade.currency) },
+    {
+      key: 'fees',
+      icon: 'coin',
+      label: 'Fee',
+      value: (
+        <span className={trade.fees != null ? undefined : 'td-val--muted'}>
+          {formatCurrencyBalance(trade.fees, trade.currency)}
+        </span>
+      ),
+    },
     {
       key: 'swapFee',
       icon: 'swap',
       label: 'Swap Fee',
       value: (
-        <span>
+        <span className={trade.swapFee != null ? undefined : 'td-val--muted'}>
           {formatCurrencyBalance(trade.swapFee, trade.currency)}
           {swapIsCredit && <span className="td-hint"> (credit)</span>}
         </span>
@@ -317,7 +335,11 @@ export const TradeDetailsOverview: React.FC<TradeDetailsOverviewProps> = ({
       key: 'openedAt',
       icon: 'calendar',
       label: 'Opened At',
-      value: formatTradeDateTime(trade.openedAt, timezone),
+      value: (
+        <span className={trade.openedAt ? undefined : 'td-val--muted'}>
+          {formatTradeDateTime(trade.openedAt, timezone)}
+        </span>
+      ),
     },
     {
       key: 'closedAt',

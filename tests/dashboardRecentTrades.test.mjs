@@ -206,6 +206,7 @@ function makeSummary(accountId, currency = 'USD') {
     riskRewardRatio: null,
     profitFactor: null,
     profitFactorInfinite: false,
+    totalTrades: 0,
     totalClosedTrades: 0,
     openTradesCount: 0,
     performance: {
@@ -298,7 +299,7 @@ afterEach(() => {
 })
 
 describe('RecentTradesCard component', () => {
-  it('renders all 10 columns in the exact required order and caps output at 5 trades', async () => {
+  it('renders all 8 data columns in the exact required order plus edit action and caps output at 5 trades', async () => {
     const { RecentTradesCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -319,17 +320,23 @@ describe('RecentTradesCard component', () => {
 
       assert.match(html, /data-trades-status="ready"/)
       assert.deepEqual(extractHeaders(html), [
-        '#',
+        'Trade Number',
         'Instrument',
-        'Type',
+        'Date',
         'Side',
-        'Entry',
-        'Exit',
         'Quantity',
         'Risk',
-        'P&amp;L',
+        'Net P&amp;L',
         'Status',
+        'Action',
       ])
+      assert.match(html, /data-trade-header="actions"/)
+      assert.equal((html.match(/data-trade-view="/g) ?? []).length, 5)
+      assert.equal((html.match(/aria-label="View Trade"/g) ?? []).length, 5)
+      assert.equal((html.match(/title="View Trade"/g) ?? []).length, 5)
+      assert.equal((html.match(/data-trade-edit="/g) ?? []).length, 5)
+      assert.equal((html.match(/aria-label="Edit Trade"/g) ?? []).length, 5)
+      assert.equal((html.match(/title="Edit Trade"/g) ?? []).length, 5)
 
       // Preserves backend ordering and displays at most 5 rows
       assert.deepEqual(extractTradeIds(html), ['t1', 't2', 't3', 't4', 't5'])
@@ -339,7 +346,7 @@ describe('RecentTradesCard component', () => {
     }
   })
 
-  it('maps backend fields accurately, shows tradeNumber, formats Risk from plannedRisk, omits swapFee, and distinguishes states/signs', async () => {
+  it('maps backend fields accurately, formats Date, omits Type/Entry/Exit/swapFee, and renders edit icon on every row', async () => {
     const { RecentTradesCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -358,18 +365,19 @@ describe('RecentTradesCard component', () => {
         }),
       )
 
-      // Open SELL Forex trade with null exit, null plannedRisk & null netPnl (even with rMultiple populated)
+      // Open SELL Forex trade with null plannedRisk & null netPnl (even with rMultiple populated)
       const openRow = extractRow(html, 't1')
       assert.equal(extractCell(openRow, 'index'), '12')
+      assert.equal(extractCell(openRow, 'date'), 'Dec 27, 2026')
       assert.equal(extractCell(openRow, 'risk'), '—')
       assert.match(openRow, /dash-trades__td--muted"\s+data-trade-cell="risk"/)
       assert.match(openRow, /data-trade-cell="risk"[^>]*aria-label="Unavailable"/)
       assert.equal(extractCell(openRow, 'instrument'), 'EUR/USD')
-      assert.match(extractCell(openRow, 'type'), />FOREX</)
+      assert.equal(extractCell(openRow, 'type'), null)
+      assert.equal(extractCell(openRow, 'entry'), null)
+      assert.equal(extractCell(openRow, 'exit'), null)
+      assert.match(openRow, /data-trade-edit="t1"/)
       assert.match(extractCell(openRow, 'side'), /dash-trade-badge--sell[^>]*>SELL</)
-      assert.equal(extractCell(openRow, 'entry'), '1.08451234')
-      assert.equal(extractCell(openRow, 'exit'), '—')
-      assert.match(openRow, /data-trade-cell="exit"[^>]*aria-label="Unavailable"/)
       assert.equal(extractCell(openRow, 'quantity'), '100,000')
       assert.equal(extractCell(openRow, 'pnl'), '—')
       assert.match(extractCell(openRow, 'status'), /dash-trade-badge--open[^>]*>OPEN</)
@@ -379,12 +387,11 @@ describe('RecentTradesCard component', () => {
       // Closed BUY Stock trade with positive plannedRisk & positive P&L
       const winRow = extractRow(html, 't2')
       assert.equal(extractCell(winRow, 'index'), '11')
+      assert.equal(extractCell(winRow, 'date'), 'Dec 27, 2026')
       assert.equal(extractCell(winRow, 'risk'), '$100.00')
       assert.doesNotMatch(winRow, /dash-trades__td--muted"\s+data-trade-cell="risk"/)
       assert.doesNotMatch(winRow, /data-trade-cell="risk"[^>]*aria-label="Unavailable"/)
       assert.match(extractCell(winRow, 'side'), /dash-trade-badge--buy[^>]*>BUY</)
-      assert.equal(extractCell(winRow, 'entry'), '190.50')
-      assert.equal(extractCell(winRow, 'exit'), '195.00')
       assert.equal(extractCell(winRow, 'quantity'), '50')
       assert.equal(extractCell(winRow, 'pnl'), '+$222.50')
       assert.match(winRow, /dash-trades__pnl--positive/)
@@ -395,8 +402,6 @@ describe('RecentTradesCard component', () => {
       const lossRow = extractRow(html, 't3')
       assert.equal(extractCell(lossRow, 'index'), '10')
       assert.equal(extractCell(lossRow, 'risk'), '$125.4567')
-      assert.equal(extractCell(lossRow, 'entry'), '98,500.25')
-      assert.equal(extractCell(lossRow, 'exit'), '99,100.50')
       assert.equal(extractCell(lossRow, 'quantity'), '0.25')
       assert.equal(extractCell(lossRow, 'pnl'), '-$150.0625')
       assert.match(lossRow, /dash-trades__pnl--negative/)
@@ -417,6 +422,9 @@ describe('RecentTradesCard component', () => {
       assert.doesNotMatch(html, />Direction</)
       assert.doesNotMatch(html, />LONG</)
       assert.doesNotMatch(html, />SHORT</)
+      assert.doesNotMatch(html, />Type</)
+      assert.doesNotMatch(html, />Entry</)
+      assert.doesNotMatch(html, />Exit</)
     } finally {
       await close()
     }
@@ -500,9 +508,9 @@ describe('RecentTradesCard component', () => {
       )
       assert.match(loadingHtml, /aria-busy="true"/)
       assert.match(loadingHtml, /data-trades-status="loading"/)
-      assert.equal(extractHeaders(loadingHtml).length, 10)
+      assert.equal(extractHeaders(loadingHtml).length, 9)
       assert.equal((loadingHtml.match(/dash-trades__skeleton-row/g) ?? []).length, 5)
-      assert.equal((loadingHtml.match(/dash-trades__skeleton-bar--compact/g) ?? []).length, 5)
+      assert.equal((loadingHtml.match(/dash-trades__skeleton-bar--compact/g) ?? []).length, 10)
       assert.deepEqual(extractTradeIds(loadingHtml), [])
 
       const staleHtml = renderToStaticMarkup(

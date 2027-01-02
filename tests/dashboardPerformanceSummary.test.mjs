@@ -101,6 +101,7 @@ function makeSummary(accountId, overrides = {}) {
     riskRewardRatio: '1.30',
     profitFactor: '2.27',
     profitFactorInfinite: false,
+    totalTrades: 14,
     totalClosedTrades: 12,
     openTradesCount: 2,
     performance: {
@@ -601,7 +602,7 @@ describe('Performance Summary orchestrator integration', () => {
             data: { accounts: [ACCOUNT_USD] },
           }),
           getSummary: async (params) => {
-            if (params.dateRange === 'TODAY') {
+            if (params.dateRange === 'ALL_TIME') {
               return { ok: true, data: makeSummary(ACCOUNT_USD_ID) }
             }
             return rangeDeferred.promise

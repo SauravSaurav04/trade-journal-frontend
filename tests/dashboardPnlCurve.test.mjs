@@ -155,6 +155,7 @@ function makeSummary(accountId, currency = 'USD') {
     riskRewardRatio: null,
     profitFactor: null,
     profitFactorInfinite: false,
+    totalTrades: 0,
     totalClosedTrades: 0,
     openTradesCount: 0,
     performance: {
@@ -662,7 +663,7 @@ describe('P&L curve orchestrator integration', () => {
           }),
           getSummary: async (params) => ({ ok: true, data: makeSummary(params.accountId) }),
           getPnlCurve: async (params) => {
-            if (params.dateRange === 'TODAY') {
+            if (params.dateRange === 'ALL_TIME') {
               return { ok: true, data: makeCurve(ACCOUNT_USD_ID, SAMPLE_POINTS) }
             }
             return nextRangeDeferred.promise

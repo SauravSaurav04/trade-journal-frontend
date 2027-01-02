@@ -18,11 +18,13 @@ export interface DashboardKpiCardsProps {
   awaitingCustomDates: boolean
 }
 
-function getClosedTradesSubtitle(totalClosedTrades: number): string {
-  if (totalClosedTrades === 0) {
-    return 'No closed trades'
-  }
-  return totalClosedTrades === 1 ? '1 closed trade' : `${totalClosedTrades} closed trades`
+function getTradeCountSubtitle(
+  totalTrades: number,
+  totalClosedTrades: number,
+  openTradesCount: number,
+): string {
+  const tradeWord = totalTrades === 1 ? 'trade' : 'trades'
+  return `${totalTrades} ${tradeWord} · ${totalClosedTrades} closed · ${openTradesCount} open`
 }
 
 function getNetPnlTone(sign: ReturnType<typeof getDecimalSign>): KpiCardTone {
@@ -143,7 +145,9 @@ export const DashboardKpiCards: React.FC<DashboardKpiCardsProps> = ({
   const netPnlValue = data ? formatCurrencyDecimal(data.netPnl, currency) : KPI_UNAVAILABLE
   const netPnlSign = data ? getDecimalSign(data.netPnl) : 'none'
   const netPnlTone: KpiCardTone = data ? getNetPnlTone(netPnlSign) : 'muted'
-  const netPnlSubtitle = data ? getClosedTradesSubtitle(data.totalClosedTrades) : undefined
+  const netPnlSubtitle = data
+    ? getTradeCountSubtitle(data.totalTrades, data.totalClosedTrades, data.openTradesCount)
+    : undefined
 
   // 2. Win Rate (exact backend percentage decimal string, null-safe)
   const winRateValue = data ? formatPercentDecimal(data.winRate, 2) : KPI_UNAVAILABLE

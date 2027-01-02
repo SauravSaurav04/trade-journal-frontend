@@ -139,6 +139,7 @@ const SAMPLE_SUMMARY_RESPONSE = {
   riskRewardRatio: '1.8500',
   profitFactor: '2.4500',
   profitFactorInfinite: false,
+  totalTrades: 14,
   totalClosedTrades: 12,
   openTradesCount: 2,
   performance: {
@@ -892,6 +893,7 @@ describe('dashboardApi', () => {
       riskRewardRatio: null,
       profitFactor: null,
       profitFactorInfinite: false,
+      totalTrades: 1,
       totalClosedTrades: 0,
       openTradesCount: 1,
       performance: {
@@ -1022,12 +1024,24 @@ describe('dashboardApi', () => {
         assert.equal(res.data.trades[0].instrument, override.instrument)
       }
 
+      // Recent trades: null swapFee is accepted under V4
+      globalThis.fetch = async () =>
+        createJsonResponse(200, {
+          ...SAMPLE_RECENT_TRADES_RESPONSE,
+          trades: [{ ...baseTrade, swapFee: null, entryPrice: null, fees: null, openedAt: null }],
+        })
+      const nullRes = await dashboardApi.getRecentTrades(ACCOUNT_ID)
+      assert.equal(nullRes.ok, true)
+      assert.equal(nullRes.data.trades[0].swapFee, null)
+      assert.equal(nullRes.data.trades[0].entryPrice, null)
+      assert.equal(nullRes.data.trades[0].fees, null)
+      assert.equal(nullRes.data.trades[0].openedAt, null)
+
       // Recent trades: missing/invalid swapFee rejected
       const { swapFee: _omittedTradeSwap, ...tradeWithoutSwap } = baseTrade
       for (const badTrade of [
         tradeWithoutSwap,
         { ...baseTrade, swapFee: 1.25 },
-        { ...baseTrade, swapFee: null },
         { ...baseTrade, swapFee: 'invalid' },
       ]) {
         globalThis.fetch = async () =>
@@ -1155,6 +1169,21 @@ describe('dashboardApi', () => {
       const badSummary = await dashboardApi.getSummary({ accountId: ACCOUNT_ID })
       assert.equal(badSummary.ok, false)
       assert.equal(badSummary.code, 'INVALID_RESPONSE')
+
+      // Missing or invalid totalTrades must be rejected
+      const { totalTrades: _omittedTotalTrades, ...summaryWithoutTotalTrades } = SAMPLE_SUMMARY_RESPONSE
+      for (const invalidTotal of [
+        summaryWithoutTotalTrades,
+        { ...SAMPLE_SUMMARY_RESPONSE, totalTrades: -1 },
+        { ...SAMPLE_SUMMARY_RESPONSE, totalTrades: 1.5 },
+        { ...SAMPLE_SUMMARY_RESPONSE, totalTrades: '4' },
+        { ...SAMPLE_SUMMARY_RESPONSE, totalTrades: null },
+      ]) {
+        globalThis.fetch = async () => createJsonResponse(200, invalidTotal)
+        const res = await dashboardApi.getSummary({ accountId: ACCOUNT_ID })
+        assert.equal(res.ok, false)
+        assert.equal(res.code, 'INVALID_RESPONSE')
+      }
 
       globalThis.fetch = async () =>
         createJsonResponse(200, {

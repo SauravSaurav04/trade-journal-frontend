@@ -14,6 +14,7 @@ import { KPI_UNAVAILABLE } from '../utils/dashboardFormat.ts'
 import {
   ASSET_CLASS_OPTIONS,
   buildTradeUpdatePayload,
+  computeHybridNetPnl,
   createTradeEditFormValues,
   mapApiFieldErrors,
   TRADE_SIDE_OPTIONS,
@@ -22,9 +23,12 @@ import {
   type TradeEditFormValues,
 } from '../utils/tradeEditValidation.ts'
 
+export type EditTradeOrigin = 'dashboard' | 'trades' | 'trade-details'
+
 export interface EditTradePageProps {
   tradeId: string
   user: UserResponse | null
+  editOrigin?: EditTradeOrigin
   onNavigate?: (route: AppWorkspaceRoute) => void
   onBackToTrades: () => void
   onCancel: () => void
@@ -104,6 +108,7 @@ const NoteIcon = (
 export const EditTradePage: React.FC<EditTradePageProps> = ({
   tradeId,
   user,
+  editOrigin = 'trade-details',
   onNavigate,
   onBackToTrades,
   onCancel,
@@ -223,8 +228,22 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
   const isArchived = activeTrade?.accountArchived ?? false
   const isFormDisabled = isSaving || isArchived
   const isClosedTarget = formValues?.status === 'CLOSED'
-  const isClosingFromOpen = activeTrade?.status === 'OPEN' && isClosedTarget
   const canChangeStatus = activeTrade?.status === 'OPEN'
+  const hybridNet =
+    isClosedTarget && formValues
+      ? computeHybridNetPnl(formValues.grossPnl, formValues.fees, formValues.swapFee)
+      : ({ mode: 'manual' } as const)
+  const isNetAuto = isClosedTarget && hybridNet.mode === 'auto'
+  const displayedNetPnl = isNetAuto ? hybridNet.value : (formValues?.netPnl ?? '')
+
+  const backLabel =
+    editOrigin === 'dashboard'
+      ? 'Back to Dashboard'
+      : editOrigin === 'trades'
+        ? 'Back to Trades'
+        : 'Back to Trade Details'
+  const sidebarActiveRoute: AppWorkspaceRoute =
+    editOrigin === 'dashboard' ? 'dashboard' : 'trades'
 
   const accountOptions: ReadonlyArray<{
     id: string
@@ -347,7 +366,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
       <DashboardSidebar
         isMobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
-        activeRoute="trades"
+        activeRoute={sidebarActiveRoute}
         onNavigate={onNavigate}
       />
 
@@ -368,28 +387,60 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
               </button>
 
               <nav className="td-breadcrumb" aria-label="Breadcrumb">
-                <button
-                  type="button"
-                  className="td-breadcrumb__link"
-                  disabled={isSaving}
-                  onClick={onBackToTrades}
-                >
-                  Trades
-                </button>
-                <span className="td-breadcrumb__sep" aria-hidden="true">
-                  &gt;
-                </span>
-                <button
-                  type="button"
-                  className="td-breadcrumb__link"
-                  disabled={isSaving || isInvalidId}
-                  onClick={onCancel}
-                >
-                  Trade Details
-                </button>
-                <span className="td-breadcrumb__sep" aria-hidden="true">
-                  &gt;
-                </span>
+                {editOrigin === 'dashboard' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="td-breadcrumb__link"
+                      disabled={isSaving}
+                      onClick={onCancel}
+                    >
+                      Dashboard
+                    </button>
+                    <span className="td-breadcrumb__sep" aria-hidden="true">
+                      &gt;
+                    </span>
+                  </>
+                ) : editOrigin === 'trades' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="td-breadcrumb__link"
+                      disabled={isSaving}
+                      onClick={onBackToTrades}
+                    >
+                      Trades
+                    </button>
+                    <span className="td-breadcrumb__sep" aria-hidden="true">
+                      &gt;
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="td-breadcrumb__link"
+                      disabled={isSaving}
+                      onClick={onBackToTrades}
+                    >
+                      Trades
+                    </button>
+                    <span className="td-breadcrumb__sep" aria-hidden="true">
+                      &gt;
+                    </span>
+                    <button
+                      type="button"
+                      className="td-breadcrumb__link"
+                      disabled={isSaving || isInvalidId}
+                      onClick={onCancel}
+                    >
+                      Trade Details
+                    </button>
+                    <span className="td-breadcrumb__sep" aria-hidden="true">
+                      &gt;
+                    </span>
+                  </>
+                )}
                 <span className="td-breadcrumb__current" aria-current="page">
                   Edit Trade
                 </span>
@@ -418,8 +469,8 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                 type="button"
                 className="td-back-btn"
                 disabled={isSaving}
-                aria-label="Back to Trade Details"
-                title="Back to Trade Details"
+                aria-label={backLabel}
+                title={backLabel}
                 onClick={isInvalidId ? onBackToTrades : onCancel}
               >
                 {BackArrowIcon}
@@ -517,7 +568,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                   className="dash-btn dash-btn--ghost"
                   onClick={onCancel}
                 >
-                  Back to Trade Details
+                  {backLabel}
                 </button>
               </div>
             </section>
@@ -775,7 +826,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                   <div className="te-field-grid te-field-grid--2">
                     <div className="trades-field">
                       <label htmlFor={`${idPrefix}-entryPrice`} className="trades-field__label">
-                        Entry Price *
+                        Entry Price
                       </label>
                       <input
                         id={`${idPrefix}-entryPrice`}
@@ -785,6 +836,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                           fieldErrors.entryPrice ? ' trades-field__input--error' : ''
                         }`}
                         value={formValues.entryPrice}
+                        placeholder="Optional"
                         disabled={isFormDisabled}
                         aria-invalid={fieldErrors.entryPrice ? true : undefined}
                         onChange={(event) => handleChange('entryPrice', event.target.value)}
@@ -798,7 +850,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                     <div className="trades-field">
                       <label htmlFor={`${idPrefix}-exitPrice`} className="trades-field__label">
-                        Exit Price {isClosedTarget ? '*' : ''}
+                        Exit Price
                       </label>
                       <input
                         id={`${idPrefix}-exitPrice`}
@@ -808,7 +860,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                           fieldErrors.exitPrice ? ' trades-field__input--error' : ''
                         }`}
                         value={formValues.exitPrice}
-                        placeholder={isClosedTarget ? 'Required to close' : 'Unavailable for OPEN'}
+                        placeholder={isClosedTarget ? 'Optional' : 'Unavailable for OPEN'}
                         disabled={isFormDisabled || !isClosedTarget}
                         aria-invalid={fieldErrors.exitPrice ? true : undefined}
                         onChange={(event) => handleChange('exitPrice', event.target.value)}
@@ -907,7 +959,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                 <div className="te-field-grid te-field-grid--4">
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-fees`} className="trades-field__label">
-                      Fees ({activeTrade.currency}) *
+                      Fees ({activeTrade.currency})
                     </label>
                     <input
                       id={`${idPrefix}-fees`}
@@ -917,6 +969,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                         fieldErrors.fees ? ' trades-field__input--error' : ''
                       }`}
                       value={formValues.fees}
+                      placeholder="Optional"
                       disabled={isFormDisabled}
                       aria-invalid={fieldErrors.fees ? true : undefined}
                       onChange={(event) => handleChange('fees', event.target.value)}
@@ -930,7 +983,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-swapFee`} className="trades-field__label">
-                      Swap Fee ({activeTrade.currency}) *
+                      Swap Fee ({activeTrade.currency})
                     </label>
                     <input
                       id={`${idPrefix}-swapFee`}
@@ -940,6 +993,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                         fieldErrors.swapFee ? ' trades-field__input--error' : ''
                       }`}
                       value={formValues.swapFee}
+                      placeholder="Optional"
                       disabled={isFormDisabled}
                       aria-invalid={fieldErrors.swapFee ? true : undefined}
                       onChange={(event) => handleChange('swapFee', event.target.value)}
@@ -954,7 +1008,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-openedAt`} className="trades-field__label">
-                      Opened At (local time) *
+                      Opened At (local time)
                     </label>
                     <input
                       id={`${idPrefix}-openedAt`}
@@ -976,7 +1030,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-closedAt`} className="trades-field__label">
-                      Closed At (local time) {isClosedTarget ? '*' : ''}
+                      Closed At (local time)
                     </label>
                     <input
                       id={`${idPrefix}-closedAt`}
@@ -1011,7 +1065,6 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-grossPnl`} className="trades-field__label">
                       Gross P&amp;L ({activeTrade.currency})
-                      {isClosedTarget && !isClosingFromOpen ? ' *' : ''}
                     </label>
                     <input
                       id={`${idPrefix}-grossPnl`}
@@ -1021,13 +1074,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                         fieldErrors.grossPnl ? ' trades-field__input--error' : ''
                       }`}
                       value={formValues.grossPnl}
-                      placeholder={
-                        !isClosedTarget
-                          ? 'Unavailable for OPEN'
-                          : isClosingFromOpen
-                            ? 'Optional (auto-calculated)'
-                            : '0.00'
-                      }
+                      placeholder={!isClosedTarget ? 'Unavailable for OPEN' : 'Optional'}
                       disabled={isFormDisabled || !isClosedTarget}
                       aria-invalid={fieldErrors.grossPnl ? true : undefined}
                       onChange={(event) => handleChange('grossPnl', event.target.value)}
@@ -1041,28 +1088,40 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                   <div className="trades-field">
                     <label htmlFor={`${idPrefix}-netPnl`} className="trades-field__label">
-                      Net P&amp;L ({activeTrade.currency})
-                      {isClosedTarget && !isClosingFromOpen ? ' *' : ''}
+                      Net P&amp;L ({activeTrade.currency}){' '}
+                      {isNetAuto && <span className="at-optional-tag">(Auto-calculated)</span>}
                     </label>
                     <input
                       id={`${idPrefix}-netPnl`}
                       type="text"
                       inputMode="decimal"
                       className={`trades-field__input${
-                        fieldErrors.netPnl ? ' trades-field__input--error' : ''
-                      }`}
-                      value={formValues.netPnl}
+                        isNetAuto ? ' trades-field__input--readonly' : ''
+                      }${fieldErrors.netPnl ? ' trades-field__input--error' : ''}`}
+                      value={displayedNetPnl}
                       placeholder={
                         !isClosedTarget
                           ? 'Unavailable for OPEN'
-                          : isClosingFromOpen
-                            ? 'Optional (auto-calculated)'
-                            : '0.00'
+                          : isNetAuto
+                            ? 'Calculated automatically'
+                            : 'Optional'
                       }
                       disabled={isFormDisabled || !isClosedTarget}
+                      readOnly={isNetAuto}
+                      aria-readonly={isNetAuto ? true : undefined}
                       aria-invalid={fieldErrors.netPnl ? true : undefined}
-                      onChange={(event) => handleChange('netPnl', event.target.value)}
+                      data-net-pnl-mode={isNetAuto ? 'auto' : 'manual'}
+                      onChange={(event) => {
+                        if (!isNetAuto) {
+                          handleChange('netPnl', event.target.value)
+                        }
+                      }}
                     />
+                    {isNetAuto && (
+                      <span className="trades-field__hint">
+                        Auto-calculated: Gross P&amp;L − Fees − Swap Fee
+                      </span>
+                    )}
                     {fieldErrors.netPnl && (
                       <span className="trades-field__error" role="alert">
                         {fieldErrors.netPnl}
@@ -1082,13 +1141,7 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
                         fieldErrors.rMultiple ? ' trades-field__input--error' : ''
                       }`}
                       value={formValues.rMultiple}
-                      placeholder={
-                        !isClosedTarget
-                          ? 'Unavailable for OPEN'
-                          : isClosingFromOpen
-                            ? 'Optional (auto-calculated)'
-                            : 'Optional'
-                      }
+                      placeholder={!isClosedTarget ? 'Unavailable for OPEN' : 'Optional'}
                       disabled={isFormDisabled || !isClosedTarget}
                       aria-invalid={fieldErrors.rMultiple ? true : undefined}
                       onChange={(event) => handleChange('rMultiple', event.target.value)}
@@ -1103,9 +1156,9 @@ export const EditTradePage: React.FC<EditTradePageProps> = ({
 
                 <p className="te-recalc-note">
                   {isClosedTarget
-                    ? isClosingFromOpen
-                      ? 'Leave blank when closing to auto-calculate initial values, or enter manual Gross P&L, Net P&L, and R Multiple (up to 4 decimals).'
-                      : 'Manually entered Gross P&L, Net P&L, and R Multiple values are saved verbatim (up to 4 decimals) and are not overwritten when editing other fields.'
+                    ? isNetAuto
+                      ? 'Net P&L is automatically calculated as Gross P&L − Fees − Swap Fee when all three inputs are provided. R Multiple remains optional and manual.'
+                      : 'When Gross P&L, Fees, and Swap Fee are all provided, Net P&L calculates automatically. Otherwise enter Net P&L manually or leave blank for NULL.'
                     : 'Available when status is CLOSED. OPEN trades keep Gross P&L, Net P&L, and R Multiple empty.'}
                 </p>
               </section>

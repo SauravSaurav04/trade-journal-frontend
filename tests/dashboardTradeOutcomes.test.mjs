@@ -139,6 +139,7 @@ function makeSummary(accountId, currency = 'USD') {
     riskRewardRatio: null,
     profitFactor: null,
     profitFactorInfinite: false,
+    totalTrades: 0,
     totalClosedTrades: 0,
     openTradesCount: 0,
     performance: {
@@ -310,6 +311,118 @@ describe('TradeOutcomesCard component', () => {
       assert.match(html, /No closed trades in this period/)
       assert.doesNotMatch(html, /data-outcomes-chart="svg"/)
       assert.deepEqual(extractSegments(html), [])
+    } finally {
+      await close()
+    }
+  })
+
+  it('uses countedOutcomes (wins+losses+breakEven) for donut arcs and reports missing P&L accurately', async () => {
+    const { TradeOutcomesCard, close } = await loadModules()
+    try {
+      const circumference = 2 * Math.PI * 68
+
+      // Case A: totalClosedTrades=3, wins=1, losses=1, breakEven=0 (1 missing P&L) -> 50% / 50% arcs
+      const missingOneHtml = renderToStaticMarkup(
+        React.createElement(TradeOutcomesCard, {
+          tradeOutcomes: {
+            status: 'success',
+            data: makeOutcomes(ACCOUNT_USD_ID, {
+              totalClosedTrades: 3,
+              wins: 1,
+              losses: 1,
+              breakEven: 0,
+              winPercent: '50.00',
+              lossPercent: '50.00',
+              breakEvenPercent: '0.00',
+              averageWin: '100.0000',
+              averageLoss: '40.0000',
+              grossProfit: '100.0000',
+              grossLoss: '40.0000',
+            }),
+            error: null,
+          },
+          currency: 'USD',
+          selectedAccountId: ACCOUNT_USD_ID,
+          awaitingCustomDates: false,
+        }),
+      )
+
+      const winDashMatch = /stroke-dasharray="([^" ]+) [^"]+"[^>]*data-outcomes-segment="wins"/.exec(
+        missingOneHtml,
+      )
+      const lossDashMatch = /stroke-dasharray="([^" ]+) [^"]+"[^>]*data-outcomes-segment="losses"/.exec(
+        missingOneHtml,
+      )
+      assert.ok(winDashMatch, 'Expected wins arc segment')
+      assert.ok(lossDashMatch, 'Expected losses arc segment')
+      assert.ok(Math.abs(Number(winDashMatch[1]) - circumference * 0.5) < 0.01)
+      assert.ok(Math.abs(Number(lossDashMatch[1]) - circumference * 0.5) < 0.01)
+      assert.match(missingOneHtml, /data-outcomes-center-value="true"[^>]*>2</)
+      assert.match(missingOneHtml, /data-outcomes-center-label="true"[^>]*>with P&amp;L</)
+      assert.match(missingOneHtml, /3 closed · 1 missing P&amp;L/)
+
+      // Case B: totalClosedTrades=3, all 3 missing P&L -> no SVG, honest empty message
+      const allMissingHtml = renderToStaticMarkup(
+        React.createElement(TradeOutcomesCard, {
+          tradeOutcomes: {
+            status: 'success',
+            data: makeOutcomes(ACCOUNT_USD_ID, {
+              totalClosedTrades: 3,
+              wins: 0,
+              losses: 0,
+              breakEven: 0,
+              winPercent: null,
+              lossPercent: null,
+              breakEvenPercent: null,
+              averageWin: null,
+              averageLoss: null,
+              grossProfit: '0.0000',
+              grossLoss: '0.0000',
+            }),
+            error: null,
+          },
+          currency: 'USD',
+          selectedAccountId: ACCOUNT_USD_ID,
+          awaitingCustomDates: false,
+        }),
+      )
+      assert.match(allMissingHtml, /data-outcomes-status="empty"/)
+      assert.match(allMissingHtml, /No closed trades with P&amp;L recorded/)
+      assert.match(allMissingHtml, /3 closed trades have no recorded P&amp;L in this period\./)
+      assert.doesNotMatch(allMissingHtml, /No closed trades in this period/)
+      assert.doesNotMatch(allMissingHtml, /data-outcomes-chart="svg"/)
+
+      // Case C: totalClosedTrades=3, wins=1, losses=1, breakEven=1 -> 3 equal arcs & clean center
+      const equalHtml = renderToStaticMarkup(
+        React.createElement(TradeOutcomesCard, {
+          tradeOutcomes: {
+            status: 'success',
+            data: makeOutcomes(ACCOUNT_USD_ID, {
+              totalClosedTrades: 3,
+              wins: 1,
+              losses: 1,
+              breakEven: 1,
+              winPercent: '33.33',
+              lossPercent: '33.33',
+              breakEvenPercent: '33.33',
+            }),
+            error: null,
+          },
+          currency: 'USD',
+          selectedAccountId: ACCOUNT_USD_ID,
+          awaitingCustomDates: false,
+        }),
+      )
+      for (const seg of ['wins', 'losses', 'breakEven']) {
+        const m = new RegExp(
+          `stroke-dasharray="([^" ]+) [^"]+"[^>]*data-outcomes-segment="${seg}"`,
+        ).exec(equalHtml)
+        assert.ok(m, `Expected ${seg} arc segment`)
+        assert.ok(Math.abs(Number(m[1]) - circumference / 3) < 0.01)
+      }
+      assert.match(equalHtml, /data-outcomes-center-value="true"[^>]*>3</)
+      assert.match(equalHtml, /data-outcomes-center-label="true"[^>]*>Closed Trades</)
+      assert.doesNotMatch(equalHtml, /missing P&amp;L/)
     } finally {
       await close()
     }
@@ -564,7 +677,7 @@ describe('Trade Outcomes orchestrator integration', () => {
           }),
           getTradeOutcomes: async (params) => {
             attempt += 1
-            if (params.dateRange === 'TODAY') {
+            if (params.dateRange === 'ALL_TIME') {
               return { ok: true, data: makeOutcomes(ACCOUNT_USD_ID) }
             }
             if (attempt === 2) {

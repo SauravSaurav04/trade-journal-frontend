@@ -13,11 +13,15 @@ import {
   KPI_UNAVAILABLE,
 } from '../../utils/dashboardFormat.ts'
 import { formatCurrencyBalance } from '../../utils/pnlCurveLayout.ts'
+import { formatTradeDate } from '../../utils/tradesFormat.ts'
 
 export interface RecentTradesCardProps {
   recentTrades: ResourceState<RecentTradesResponse>
   currency: string | null
   selectedAccountId?: string | null
+  timezone?: string
+  onViewTrade?: (tradeId: string) => void
+  onEditTrade?: (tradeId: string) => void
 }
 
 type RecentTradesCardStatus = 'loading' | 'ready' | 'empty' | 'error' | 'idle'
@@ -26,15 +30,13 @@ const MAX_RECENT_TRADES = 5
 const SKELETON_ROW_COUNT = 5
 
 const TABLE_COLUMNS = [
-  '#',
+  'Trade Number',
   'Instrument',
-  'Type',
+  'Date',
   'Side',
-  'Entry',
-  'Exit',
   'Quantity',
   'Risk',
-  'P&L',
+  'Net P&L',
   'Status',
 ] as const
 
@@ -101,6 +103,40 @@ const EmptyTradesIcon = (
   </svg>
 )
 
+const ViewIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    width="16"
+    height="16"
+    aria-hidden="true"
+  >
+    <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+    <circle cx="12" cy="12" r="2.75" />
+  </svg>
+)
+
+const EditIcon = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    width="15"
+    height="15"
+    aria-hidden="true"
+  >
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+)
+
 function renderTableHead() {
   return (
     <thead>
@@ -110,19 +146,31 @@ function renderTableHead() {
             {column}
           </th>
         ))}
+        <th
+          scope="col"
+          className="dash-trades__th dash-trades__th--action"
+          data-trade-header="actions"
+        >
+          Action
+        </th>
       </tr>
     </thead>
   )
 }
 
-function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
-  const entryText = formatRatioDecimal(trade.entryPrice, 2)
-  const exitText = formatRatioDecimal(trade.exitPrice, 2)
+function renderTradeRow(
+  trade: RecentTradeItem,
+  currency: string | null,
+  timezone: string,
+  onViewTrade?: (tradeId: string) => void,
+  onEditTrade?: (tradeId: string) => void,
+) {
+  const dateText = formatTradeDate(trade.openedAt ?? trade.closedAt, timezone)
   const quantityText = formatRatioDecimal(trade.quantity, 0)
   const riskText = formatCurrencyBalance(trade.plannedRisk, currency)
   const pnlText = formatCurrencyDecimal(trade.netPnl, currency)
 
-  const exitUnavailable = exitText === KPI_UNAVAILABLE
+  const dateUnavailable = dateText === KPI_UNAVAILABLE
   const riskUnavailable = riskText === KPI_UNAVAILABLE
   const pnlUnavailable = pnlText === KPI_UNAVAILABLE
 
@@ -136,28 +184,20 @@ function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
         {trade.instrument}
       </td>
 
-      <td className="dash-trades__td dash-trades__td--type" data-trade-cell="type">
-        <span className="dash-trade-type">{trade.assetClass}</span>
+      <td
+        className={`dash-trades__td dash-trades__td--date${
+          dateUnavailable ? ' dash-trades__td--muted' : ''
+        }`}
+        data-trade-cell="date"
+        aria-label={dateUnavailable ? 'Unavailable' : undefined}
+      >
+        {dateText}
       </td>
 
       <td className="dash-trades__td" data-trade-cell="side">
         <span className={`dash-trade-badge ${getSideBadgeClass(trade.side)}`}>
           {trade.side}
         </span>
-      </td>
-
-      <td className="dash-trades__td dash-trades__td--num" data-trade-cell="entry">
-        {entryText}
-      </td>
-
-      <td
-        className={`dash-trades__td dash-trades__td--num${
-          exitUnavailable ? ' dash-trades__td--muted' : ''
-        }`}
-        data-trade-cell="exit"
-        aria-label={exitUnavailable ? 'Unavailable' : undefined}
-      >
-        {exitText}
       </td>
 
       <td className="dash-trades__td dash-trades__td--num" data-trade-cell="quantity">
@@ -184,10 +224,41 @@ function renderTradeRow(trade: RecentTradeItem, currency: string | null) {
         {pnlText}
       </td>
 
-      <td className="dash-trades__td" data-trade-cell="status">
+      <td className="dash-trades__td dash-trades__td--status" data-trade-cell="status">
         <span className={`dash-trade-badge ${getStatusBadgeClass(trade.status)}`}>
           {trade.status}
         </span>
+      </td>
+
+      <td className="dash-trades__td dash-trades__td--action" data-trade-cell="actions">
+        <div className="trades-actions">
+          <button
+            type="button"
+            className="trades-action-btn"
+            title="View Trade"
+            aria-label="View Trade"
+            data-trade-view={trade.id}
+            onClick={(event) => {
+              event.stopPropagation()
+              onViewTrade?.(trade.id)
+            }}
+          >
+            {ViewIcon}
+          </button>
+          <button
+            type="button"
+            className="trades-action-btn"
+            title="Edit Trade"
+            aria-label="Edit Trade"
+            data-trade-edit={trade.id}
+            onClick={(event) => {
+              event.stopPropagation()
+              onEditTrade?.(trade.id)
+            }}
+          >
+            {EditIcon}
+          </button>
+        </div>
       </td>
     </tr>
   )
@@ -197,6 +268,9 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
   recentTrades,
   currency,
   selectedAccountId,
+  timezone = 'UTC',
+  onViewTrade,
+  onEditTrade,
 }) => {
   const titleId = useId()
   const { status, data } = resolveCardStatus(recentTrades, selectedAccountId)
@@ -234,11 +308,14 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
                     <td key={column} className="dash-trades__td">
                       <div
                         className={`dash-trades__skeleton-bar${
-                          column === '#' ? ' dash-trades__skeleton-bar--compact' : ''
+                          column === 'Trade Number' ? ' dash-trades__skeleton-bar--compact' : ''
                         }`}
                       />
                     </td>
                   ))}
+                  <td className="dash-trades__td dash-trades__td--action">
+                    <div className="dash-trades__skeleton-bar dash-trades__skeleton-bar--compact" />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -280,7 +357,11 @@ export const RecentTradesCard: React.FC<RecentTradesCardProps> = ({
         <div className="dash-trades-scroll">
           <table className="dash-trades-table" aria-label="Recent trades">
             {renderTableHead()}
-            <tbody>{visibleTrades.map((trade) => renderTradeRow(trade, resolvedCurrency))}</tbody>
+            <tbody>
+              {visibleTrades.map((trade) =>
+                renderTradeRow(trade, resolvedCurrency, timezone, onViewTrade, onEditTrade),
+              )}
+            </tbody>
           </table>
         </div>
       )}

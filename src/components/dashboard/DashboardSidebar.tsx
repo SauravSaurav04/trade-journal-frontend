@@ -11,7 +11,7 @@ import {
 import { useOptionalWorkspaceSidebar } from '../../hooks/useWorkspaceSidebar.ts'
 import { Logo } from '../common/Logo.tsx'
 
-export type AppWorkspaceRoute = 'dashboard' | 'trades' | 'journal'
+export type AppWorkspaceRoute = 'dashboard' | 'trades' | 'journal' | 'add-trade'
 
 export interface DashboardSidebarProps {
   isMobileOpen: boolean
@@ -25,6 +25,7 @@ interface NavItem {
     | 'dashboard'
     | 'trades'
     | 'journal'
+    | 'add-trade'
     | 'analytics'
     | 'ai-mentor'
     | 'reports'
@@ -38,6 +39,7 @@ const SIDEBAR_ITEMS: readonly NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', enabled: true, route: 'dashboard' },
   { id: 'trades', label: 'Trades', enabled: true, route: 'trades' },
   { id: 'journal', label: 'Journal', enabled: true, route: 'journal' },
+  { id: 'add-trade', label: 'Add Trade', enabled: true, route: 'add-trade' },
   { id: 'analytics', label: 'Analytics', enabled: false },
   { id: 'ai-mentor', label: 'AI Mentor', enabled: false },
   { id: 'reports', label: 'Reports', enabled: false },
@@ -67,6 +69,14 @@ function renderNavIcon(id: NavItem['id']): React.ReactNode {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v18H4.5A2.5 2.5 0 0 1 2 18.5v-13z" />
           <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v18h7.5a2.5 2.5 0 0 0 2.5-2.5v-13z" />
+        </svg>
+      )
+    case 'add-trade':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <path d="M12 8v8" />
+          <path d="M8 12h8" />
         </svg>
       )
     case 'analytics':

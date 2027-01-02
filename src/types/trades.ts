@@ -37,20 +37,20 @@ export interface TradeListItem {
   status: TradeStatus
   strategyId: string | null
   strategyName: string | null
-  entryPrice: string
+  entryPrice: string | null
   exitPrice: string | null
   quantity: string
   stopLoss: string | null
   takeProfit: string | null
-  fees: string
-  swapFee: string
+  fees: string | null
+  swapFee: string | null
   plannedRisk: string | null
   grossPnl: string | null
   netPnl: string | null
   rMultiple: string | null
-  openedAt: string
+  openedAt: string | null
   closedAt: string | null
-  tradeDate: string
+  tradeDate: string | null
 }
 
 export interface TradesPageResponse {
@@ -81,20 +81,20 @@ export interface TradeDetailResponse {
   status: TradeStatus
   strategyId: string | null
   strategyName: string | null
-  entryPrice: string
+  entryPrice: string | null
   exitPrice: string | null
   quantity: string
   stopLoss: string | null
   takeProfit: string | null
-  fees: string
-  swapFee: string
+  fees: string | null
+  swapFee: string | null
   plannedRisk: string | null
   grossPnl: string | null
   netPnl: string | null
   rMultiple: string | null
-  openedAt: string
+  openedAt: string | null
   closedAt: string | null
-  tradeDate: string
+  tradeDate: string | null
   notes: string | null
   createdAt: string
   updatedAt: string
@@ -116,6 +116,36 @@ export interface TradesQueryParams {
 export type TradesExportParams = Omit<TradesQueryParams, 'page' | 'size'>
 
 /**
+ * Creation payload matching backend POST /api/v1/trades (V4 schema contract).
+ * Required: accountId, instrument, side, status, quantity (> 0).
+ * userId is derived from the authenticated session, tradeNumber is generated server-side,
+ * and assetClass is classified server-side.
+ * Realized metrics (grossPnl, netPnl, rMultiple) are optional manual inputs — never auto-calculated.
+ * For OPEN trades, all five closing fields must be omitted.
+ */
+export interface TradeCreateRequest {
+  accountId: string
+  strategyId?: string
+  instrument: string
+  side: TradeSide
+  status: TradeStatus
+  entryPrice?: string
+  exitPrice?: string
+  quantity: string
+  stopLoss?: string
+  takeProfit?: string
+  fees?: string
+  swapFee?: string
+  plannedRisk?: string
+  grossPnl?: string
+  netPnl?: string
+  rMultiple?: string
+  openedAt?: string
+  closedAt?: string
+  notes?: string
+}
+
+/**
  * Partial-update payload matching backend PATCH /api/v1/trades/{tradeId}.
  * Only tradeNumber (and userId) remain immutable.
  * Omitted fields preserve their persisted values; explicit null clears nullable fields.
@@ -127,18 +157,18 @@ export interface TradeUpdateRequest {
   assetClass?: AssetClass
   side?: TradeSide
   status?: TradeStatus
-  entryPrice?: string
+  entryPrice?: string | null
   exitPrice?: string | null
   quantity?: string
   stopLoss?: string | null
   takeProfit?: string | null
-  fees?: string
-  swapFee?: string
+  fees?: string | null
+  swapFee?: string | null
   plannedRisk?: string | null
   grossPnl?: string | null
   netPnl?: string | null
   rMultiple?: string | null
-  openedAt?: string
+  openedAt?: string | null
   closedAt?: string | null
   notes?: string | null
 }

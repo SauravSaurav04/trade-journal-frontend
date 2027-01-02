@@ -480,7 +480,15 @@ export const JournalTradeContent: React.FC<JournalTradeContentProps> = ({
       ),
     },
     { key: 'quantity', label: 'Quantity', value: formatRatioDecimal(activeTrade.quantity, 2) },
-    { key: 'entryPrice', label: 'Entry Price', value: formatTradePrice(activeTrade.entryPrice) },
+    {
+      key: 'entryPrice',
+      label: 'Entry Price',
+      value: (
+        <span className={activeTrade.entryPrice ? undefined : 'td-val--muted'}>
+          {formatTradePrice(activeTrade.entryPrice)}
+        </span>
+      ),
+    },
     {
       key: 'exitPrice',
       label: 'Exit Price',
@@ -519,18 +527,34 @@ export const JournalTradeContent: React.FC<JournalTradeContentProps> = ({
         </span>
       ),
     },
-    { key: 'fees', label: 'Fee', value: formatCurrencyBalance(activeTrade.fees, activeTrade.currency) },
+    {
+      key: 'fees',
+      label: 'Fee',
+      value: (
+        <span className={activeTrade.fees != null ? undefined : 'td-val--muted'}>
+          {formatCurrencyBalance(activeTrade.fees, activeTrade.currency)}
+        </span>
+      ),
+    },
     {
       key: 'swapFee',
       label: 'Swap Fee',
       value: (
-        <span>
+        <span className={activeTrade.swapFee != null ? undefined : 'td-val--muted'}>
           {formatCurrencyBalance(activeTrade.swapFee, activeTrade.currency)}
           {swapIsCredit && <span className="td-hint"> (credit)</span>}
         </span>
       ),
     },
-    { key: 'openedAt', label: 'Opened At', value: formatTradeDateTime(activeTrade.openedAt, timezone) },
+    {
+      key: 'openedAt',
+      label: 'Opened At',
+      value: (
+        <span className={activeTrade.openedAt ? undefined : 'td-val--muted'}>
+          {formatTradeDateTime(activeTrade.openedAt, timezone)}
+        </span>
+      ),
+    },
     {
       key: 'closedAt',
       label: 'Closed At',

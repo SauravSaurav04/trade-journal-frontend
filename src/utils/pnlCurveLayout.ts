@@ -443,11 +443,14 @@ export interface TradePnlCurvePlottedPoint {
   instrument: string
   x: number
   y: number
-  closedAt: string
+  closedAt: string | null
   closingDateLabel: string
   netPnl: string
   formattedNetPnl: string
   pnlSign: DecimalSign
+  cumulativeNetPnl: string
+  formattedCumulativePnl: string
+  cumulativeSign: DecimalSign
 }
 
 export interface TradePnlCurveXAxisLabel {
@@ -474,15 +477,34 @@ export interface TradePnlCurveGeometry {
 }
 
 function compareClosedTradesChronologically(a: TradePnlCurveItem, b: TradePnlCurveItem): number {
-  const timeA = Date.parse(a.closedAt)
-  const timeB = Date.parse(b.closedAt)
+  const hasClosedAtA = typeof a.closedAt === 'string' && a.closedAt.trim().length > 0
+  const hasClosedAtB = typeof b.closedAt === 'string' && b.closedAt.trim().length > 0
 
-  if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
-    return timeA - timeB
+  // Keep dated closed trades strictly ordered before undated closed trades while
+  // preserving the backend's relative ordering (tradeNumber ASC, id ASC) for ties.
+  if (hasClosedAtA && !hasClosedAtB) {
+    return -1
+  }
+  if (!hasClosedAtA && hasClosedAtB) {
+    return 1
   }
 
-  if (a.closedAt !== b.closedAt) {
-    return a.closedAt < b.closedAt ? -1 : 1
+  if (hasClosedAtA && hasClosedAtB) {
+    const timeA = Date.parse(a.closedAt!)
+    const timeB = Date.parse(b.closedAt!)
+
+    if (Number.isFinite(timeA) && Number.isFinite(timeB) && timeA !== timeB) {
+      return timeA - timeB
+    }
+
+    if (a.closedAt! !== b.closedAt!) {
+      return a.closedAt! < b.closedAt! ? -1 : 1
+    }
+  }
+
+  if (!hasClosedAtA && !hasClosedAtB) {
+    // Preserve backend order (tradeNumber ASC, id ASC) for undated closed trades.
+    return 0
   }
 
   if (a.id !== b.id) {
@@ -496,20 +518,21 @@ function compareClosedTradesChronologically(a: TradePnlCurveItem, b: TradePnlCur
  * Formats the UTC calendar date component of an ISO closedAt timestamp
  * without letting browser local timezone shift the displayed closing date.
  */
-export function formatUtcClosingDate(closedAt: string): string {
+export function formatUtcClosingDate(closedAt: string | null): string {
+  if (!closedAt || !closedAt.trim()) {
+    return '—'
+  }
   const trimmed = closedAt.trim()
   const datePart = trimmed.slice(0, 10)
   return formatLocalCalendarDate(datePart, { includeYear: true })
 }
 
 /**
- * Computes responsive SVG plot geometry for individual closed trade net P&L
+ * Computes responsive SVG plot geometry for cumulative closed-trade net P&L
  * versus sequential trade number (#1, #2, #3, ...).
  *
- * Strictly plots each trade's backend-provided `netPnl` as-is:
- * - Never calculates cumulative P&L or running totals.
- * - Never calculates equity.
- * - Uses exact BigInt math for all scaling and Y-axis ticks.
+ * Uses exact BigInt math for the running cumulative sum, scaling, and Y-axis ticks,
+ * while preserving each trade's individual `netPnl` for tooltips and inspection.
  */
 export function buildTradePnlCurveGeometry(
   rawTrades: readonly TradePnlCurveItem[],
@@ -529,20 +552,22 @@ export function buildTradePnlCurveGeometry(
     }
   }
 
-  const scaledValues: bigint[] = []
+  const cumulativeValues: bigint[] = []
+  let runningTotal = 0n
   for (const trade of orderedTrades) {
     const scaled = decimalToScaledBigInt(trade.netPnl, scale)
     if (scaled === null) {
       return null
     }
-    scaledValues.push(scaled)
+    runningTotal += scaled
+    cumulativeValues.push(runningTotal)
   }
 
-  let minVal = scaledValues[0]
-  let maxVal = scaledValues[0]
-  for (let i = 1; i < scaledValues.length; i += 1) {
-    if (scaledValues[i] < minVal) minVal = scaledValues[i]
-    if (scaledValues[i] > maxVal) maxVal = scaledValues[i]
+  let minVal = cumulativeValues[0]
+  let maxVal = cumulativeValues[0]
+  for (let i = 1; i < cumulativeValues.length; i += 1) {
+    if (cumulativeValues[i] < minVal) minVal = cumulativeValues[i]
+    if (cumulativeValues[i] > maxVal) maxVal = cumulativeValues[i]
   }
 
   const { domainMin, domainMax, tickValues } = buildDomainAndTicks(minVal, maxVal)
@@ -575,6 +600,7 @@ export function buildTradePnlCurveGeometry(
 
   const points: TradePnlCurvePlottedPoint[] = orderedTrades.map((trade, index) => {
     const tradeNumber = index + 1
+    const cumulativeNetPnl = scaledBigIntToDecimalString(cumulativeValues[index], scale)
     return {
       index,
       tradeNumber,
@@ -582,12 +608,15 @@ export function buildTradePnlCurveGeometry(
       id: trade.id,
       instrument: trade.instrument,
       x: mapIndexToX(index),
-      y: mapValueToY(scaledValues[index]),
+      y: mapValueToY(cumulativeValues[index]),
       closedAt: trade.closedAt,
       closingDateLabel: formatUtcClosingDate(trade.closedAt),
       netPnl: trade.netPnl,
       formattedNetPnl: formatCurrencyDecimal(trade.netPnl, currency),
       pnlSign: getDecimalSign(trade.netPnl),
+      cumulativeNetPnl,
+      formattedCumulativePnl: formatCurrencyDecimal(cumulativeNetPnl, currency),
+      cumulativeSign: getDecimalSign(cumulativeNetPnl),
     }
   })
 

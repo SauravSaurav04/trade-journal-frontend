@@ -214,10 +214,25 @@
   border-color: var(--color-gold-border);
 }
 
+.trades-action-btn:focus-visible {
+  outline: 2px solid var(--color-gold-primary);
+  outline-offset: 2px;
+  color: var(--color-gold-bright);
+  background-color: var(--color-gold-soft);
+  border-color: var(--color-gold-border);
+}
+
 .trades-action-btn:disabled {
   color: var(--color-text-subtle);
   opacity: 0.72;
   cursor: not-allowed;
+}
+
+.trades-field__input--readonly {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: var(--color-gold-border);
+  color: var(--color-text-primary);
+  cursor: default;
 }
 
 /* Loading skeleton */

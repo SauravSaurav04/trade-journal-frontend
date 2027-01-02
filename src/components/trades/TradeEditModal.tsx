@@ -187,7 +187,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-entryPrice`} className="trades-field__label">
-            Entry Price *
+            Entry Price
           </label>
           <input
             id={`${idPrefix}-entryPrice`}
@@ -195,6 +195,7 @@ export const TradeEditFormBody: React.FC<{
             inputMode="decimal"
             className={`trades-field__input${fieldErrors.entryPrice ? ' trades-field__input--error' : ''}`}
             value={values.entryPrice}
+            placeholder="Optional"
             disabled={isFormDisabled}
             aria-invalid={fieldErrors.entryPrice ? true : undefined}
             onChange={(event) => onChange('entryPrice', event.target.value)}
@@ -204,7 +205,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-exitPrice`} className="trades-field__label">
-            Exit Price {isClosedTarget ? '*' : ''}
+            Exit Price
           </label>
           <input
             id={`${idPrefix}-exitPrice`}
@@ -212,7 +213,7 @@ export const TradeEditFormBody: React.FC<{
             inputMode="decimal"
             className={`trades-field__input${fieldErrors.exitPrice ? ' trades-field__input--error' : ''}`}
             value={values.exitPrice}
-            placeholder={isClosedTarget ? 'Required to close' : 'Unavailable for OPEN'}
+            placeholder={isClosedTarget ? 'Optional' : 'Unavailable for OPEN'}
             disabled={isFormDisabled || !isClosedTarget}
             aria-invalid={fieldErrors.exitPrice ? true : undefined}
             onChange={(event) => onChange('exitPrice', event.target.value)}
@@ -276,7 +277,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-fees`} className="trades-field__label">
-            Fees ({trade.currency}) *
+            Fees ({trade.currency})
           </label>
           <input
             id={`${idPrefix}-fees`}
@@ -284,6 +285,7 @@ export const TradeEditFormBody: React.FC<{
             inputMode="decimal"
             className={`trades-field__input${fieldErrors.fees ? ' trades-field__input--error' : ''}`}
             value={values.fees}
+            placeholder="Optional"
             disabled={isFormDisabled}
             aria-invalid={fieldErrors.fees ? true : undefined}
             onChange={(event) => onChange('fees', event.target.value)}
@@ -293,7 +295,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-swapFee`} className="trades-field__label">
-            Swap Fee ({trade.currency}) *
+            Swap Fee ({trade.currency})
           </label>
           <input
             id={`${idPrefix}-swapFee`}
@@ -301,6 +303,7 @@ export const TradeEditFormBody: React.FC<{
             inputMode="decimal"
             className={`trades-field__input${fieldErrors.swapFee ? ' trades-field__input--error' : ''}`}
             value={values.swapFee}
+            placeholder="Optional"
             disabled={isFormDisabled}
             aria-invalid={fieldErrors.swapFee ? true : undefined}
             onChange={(event) => onChange('swapFee', event.target.value)}
@@ -311,7 +314,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-openedAt`} className="trades-field__label">
-            Opened At (local time) *
+            Opened At (local time)
           </label>
           <input
             id={`${idPrefix}-openedAt`}
@@ -327,7 +330,7 @@ export const TradeEditFormBody: React.FC<{
 
         <div className="trades-field">
           <label htmlFor={`${idPrefix}-closedAt`} className="trades-field__label">
-            Closed At (local time) {isClosedTarget ? '*' : ''}
+            Closed At (local time)
           </label>
           <input
             id={`${idPrefix}-closedAt`}
@@ -363,8 +366,8 @@ export const TradeEditFormBody: React.FC<{
       </div>
 
       <p className="trades-edit-note">
-        Gross P&amp;L, Net P&amp;L, and R Multiple are recalculated automatically by the server on
-        save.
+        Gross P&amp;L, Net P&amp;L, and R Multiple are optional manual values and are never
+        automatically calculated or overwritten on save.
       </p>
     </form>
   )

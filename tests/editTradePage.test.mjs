@@ -300,7 +300,14 @@ describe('EditTradePage rendering, states & business rules', () => {
       assert.ok(html.includes('value="0.525"'))
       assert.ok(html.includes('Original trade note'))
       assert.ok(html.includes('Positive = charge, negative = credit.'))
-      assert.ok(html.includes('saved verbatim (up to 4 decimals)'))
+      assert.ok(
+        html.includes(
+          'Net P&amp;L is automatically calculated as Gross P&amp;L − Fees − Swap Fee when all three inputs are provided. R Multiple remains optional and manual.',
+        ),
+      )
+      assert.ok(html.includes('data-net-pnl-mode="auto"'))
+      assert.ok(html.includes('readOnly=""'))
+      assert.ok(html.includes('(Auto-calculated)'))
 
       // Excluded 4 fields MUST NOT have edit controls
       assert.doesNotMatch(html, /Entry Reason/i)
@@ -433,6 +440,37 @@ describe('EditTradePage rendering, states & business rules', () => {
       assert.ok(errorHtml.includes('Network unavailable.'))
       assert.ok(errorHtml.includes('Retry'))
       assert.ok(errorHtml.includes('Back to Trade Details'))
+
+      // D-06 context-aware breadcrumbs and back labels for Dashboard & Trades origins
+      const dashOriginHtml = renderToStaticMarkup(
+        React.createElement(EditTradePage, {
+          tradeId: TRADE_ID,
+          editOrigin: 'dashboard',
+          user: USER,
+          onBackToTrades: () => {},
+          onCancel: () => {},
+          onSaved: () => {},
+          initialState: { status: 'ready', trade: makeClosedTrade() },
+        }),
+      )
+      assert.match(dashOriginHtml, /Dashboard<\/button>.*?Edit Trade/s)
+      assert.doesNotMatch(dashOriginHtml, /Trade Details<\/button>/)
+      assert.ok(dashOriginHtml.includes('aria-label="Back to Dashboard"'))
+
+      const tradesOriginHtml = renderToStaticMarkup(
+        React.createElement(EditTradePage, {
+          tradeId: TRADE_ID,
+          editOrigin: 'trades',
+          user: USER,
+          onBackToTrades: () => {},
+          onCancel: () => {},
+          onSaved: () => {},
+          initialState: { status: 'ready', trade: makeClosedTrade() },
+        }),
+      )
+      assert.match(tradesOriginHtml, /Trades<\/button>.*?Edit Trade/s)
+      assert.doesNotMatch(tradesOriginHtml, /Trade Details<\/button>/)
+      assert.ok(tradesOriginHtml.includes('aria-label="Back to Trades"'))
     } finally {
       await close()
     }
@@ -610,14 +648,13 @@ describe('Phase B strategyApi, account transfer, strategy & manual P&L validatio
       assert.ok(scaleErr.netPnl)
       assert.ok(scaleErr.rMultiple)
 
-      // Empty grossPnl / netPnl rejected on already-CLOSED trade
-      const reqErr = validation.validateTradeEditForm(
+      // V4: Empty grossPnl / netPnl are independently optional on CLOSED trades
+      const blankClosedPnl = validation.validateTradeEditForm(
         { ...form, grossPnl: '', netPnl: '' },
         closed,
         SAMPLE_ACCOUNTS,
       )
-      assert.ok(reqErr.grossPnl)
-      assert.ok(reqErr.netPnl)
+      assert.deepEqual(blankClosedPnl, {})
 
       // OPEN -> CLOSED transition allows blank metrics (auto-calculate defaults server-side)
       const open = makeOpenTrade()
@@ -665,7 +702,7 @@ describe('Phase B strategyApi, account transfer, strategy & manual P&L validatio
         accountId: ACCOUNT_USD_2_ID,
         strategyId: null,
         grossPnl: '20.5000',
-        netPnl: '18.2500',
+        netPnl: '19.90',
         rMultiple: null,
       })
       assert.equal('tradeNumber' in payload, false)
@@ -688,6 +725,74 @@ describe('Phase B strategyApi, account transfer, strategy & manual P&L validatio
         netPnl: 'Bad net',
         rMultiple: 'Bad r',
       })
+    } finally {
+      await close()
+    }
+  })
+
+  it('enforces strict 8/4 decimal precision and accepts trailing zeros on Edit Trade', async () => {
+    const { validation, close } = await loadModules()
+    try {
+      const closed = makeClosedTrade()
+      const base = validation.createTradeEditFormValues(closed)
+
+      // Valid max precision + trailing zeros
+      assert.deepEqual(
+        validation.validateTradeEditForm(
+          {
+            ...base,
+            entryPrice: '1.123456780',
+            exitPrice: '1.25000000',
+            quantity: '2.12345678',
+            stopLoss: '1.010000010',
+            takeProfit: '1.50000002',
+            fees: '10.00000',
+            swapFee: '-1.23450',
+            plannedRisk: '5.123400',
+            grossPnl: '12.12340',
+            netPnl: '-8.56780',
+            rMultiple: '1.23450',
+          },
+          closed,
+          SAMPLE_ACCOUNTS,
+        ),
+        {},
+      )
+
+      // Excess non-zero decimal digits rejected across all 11 numeric fields
+      const errors = validation.validateTradeEditForm(
+        {
+          ...base,
+          entryPrice: '1.123456789',
+          exitPrice: '1.123456789',
+          quantity: '1.123456789',
+          stopLoss: '1.123456789',
+          takeProfit: '1.123456789',
+          fees: '1.12345',
+          swapFee: '-1.12345',
+          plannedRisk: '1.12345',
+          grossPnl: '12.12345',
+          netPnl: '-10.12345',
+          rMultiple: '1.12345',
+        },
+        closed,
+        SAMPLE_ACCOUNTS,
+      )
+      for (const field of [
+        'entryPrice',
+        'exitPrice',
+        'quantity',
+        'stopLoss',
+        'takeProfit',
+        'fees',
+        'swapFee',
+        'plannedRisk',
+        'grossPnl',
+        'netPnl',
+        'rMultiple',
+      ]) {
+        assert.ok(errors[field], `Expected precision error for ${field}`)
+      }
     } finally {
       await close()
     }

@@ -31,7 +31,7 @@ export interface DashboardDateRangeOption {
   label: string
 }
 
-export const DEFAULT_DASHBOARD_DATE_RANGE: DashboardDateRange = 'TODAY'
+export const DEFAULT_DASHBOARD_DATE_RANGE: DashboardDateRange = 'ALL_TIME'
 export const DEFAULT_DASHBOARD_TIMEZONE = 'UTC'
 
 export const DASHBOARD_DATE_RANGE_OPTIONS: readonly DashboardDateRangeOption[] = [

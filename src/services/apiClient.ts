@@ -350,7 +350,7 @@ function buildHeaders(
 }
 
 async function executeRequest<T>(
-  method: 'GET' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   body: unknown,
   options: ApiGetOptions<T>,
@@ -379,17 +379,17 @@ async function executeRequest<T>(
     !isRefreshPath(normalizedPath)
 
   const requestStartRevision = authSession.getRevision()
-  const customHeaders =
-    method === 'PATCH'
-      ? { 'Content-Type': 'application/json', ...options.headers }
-      : options.headers
+  const hasJsonBody = method === 'POST' || method === 'PATCH'
+  const customHeaders = hasJsonBody
+    ? { 'Content-Type': 'application/json', ...options.headers }
+    : options.headers
 
   let response: Response
   try {
     response = await fetch(`${baseUrl}${normalizedPath}`, {
       method,
       headers: buildHeaders(customHeaders, includeAuth),
-      body: method === 'PATCH' ? JSON.stringify(body ?? {}) : undefined,
+      body: hasJsonBody ? JSON.stringify(body ?? {}) : undefined,
       credentials: 'include',
       signal: options.signal,
     })
@@ -833,6 +833,10 @@ export const apiClient = {
 
   get<T>(path: string, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
     return executeRequest<T>('GET', path, undefined, options, false)
+  },
+
+  post<T>(path: string, body: unknown, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {
+    return executeRequest<T>('POST', path, body, options, false)
   },
 
   patch<T>(path: string, body: unknown, options: ApiGetOptions<T> = {}): Promise<ApiResult<T>> {

@@ -7,6 +7,7 @@ import type {
   TradeStatus,
 } from '../types/dashboard.ts'
 import type {
+  TradeCreateRequest,
   TradeDetailResponse,
   TradeListItem,
   TradeSortDirection,
@@ -166,20 +167,20 @@ function isTradeListItem(value: unknown): value is TradeListItem {
     VALID_TRADE_STATUSES.has(value.status as TradeStatus) &&
     isNullableString(value.strategyId) &&
     isNullableString(value.strategyName) &&
-    isDecimalString(value.entryPrice) &&
+    isNullableDecimalString(value.entryPrice) &&
     isNullableDecimalString(value.exitPrice) &&
     isDecimalString(value.quantity) &&
     isNullableDecimalString(value.stopLoss) &&
     isNullableDecimalString(value.takeProfit) &&
-    isDecimalString(value.fees) &&
-    isDecimalString(value.swapFee) &&
+    isNullableDecimalString(value.fees) &&
+    isNullableDecimalString(value.swapFee) &&
     isNullableNonNegativeDecimalString(value.plannedRisk) &&
     isNullableDecimalString(value.grossPnl) &&
     isNullableDecimalString(value.netPnl) &&
     isNullableDecimalString(value.rMultiple) &&
-    isNonEmptyString(value.openedAt) &&
+    isNullableString(value.openedAt) &&
     isNullableString(value.closedAt) &&
-    isNonEmptyString(value.tradeDate)
+    isNullableString(value.tradeDate)
   )
 }
 
@@ -347,6 +348,17 @@ export async function getTradeById(
   })
 }
 
+export async function createTrade(
+  payload: TradeCreateRequest,
+  options: ApiRequestOptions = {},
+): Promise<ApiResult<TradeDetailResponse>> {
+  return apiClient.post<TradeDetailResponse>(TRADES_ENDPOINT, payload, {
+    ...options,
+    validate: isTradeDetailResponse,
+    invalidResponseMessage: 'Received an unexpected created trade response from the server.',
+  })
+}
+
 export async function updateTrade(
   tradeId: string,
   payload: TradeUpdateRequest,
@@ -379,6 +391,7 @@ export async function exportTradesCsv(
 export const tradesApi = {
   getTrades,
   getTradeById,
+  createTrade,
   updateTrade,
   exportTradesCsv,
 }

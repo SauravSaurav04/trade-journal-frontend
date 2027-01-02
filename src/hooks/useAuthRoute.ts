@@ -11,20 +11,42 @@ import {
   type StaticAuthRoute,
 } from '../utils/authRoute.ts'
 
+export type EditTradeNavigationOrigin = 'dashboard' | 'trades' | 'trade-details'
+
+function readEditOriginFromHistory(): EditTradeNavigationOrigin {
+  if (typeof window === 'undefined') {
+    return 'trade-details'
+  }
+  const state = window.history.state as { editOrigin?: unknown } | null
+  if (
+    state &&
+    (state.editOrigin === 'dashboard' ||
+      state.editOrigin === 'trades' ||
+      state.editOrigin === 'trade-details')
+  ) {
+    return state.editOrigin
+  }
+  return 'trade-details'
+}
+
 /**
  * Lightweight History API router for the existing SPA setup (no extra dependency).
  * Supports direct URL entry, browser refresh, push/replace navigation, dynamic
  * /trades/:tradeId, /trades/:tradeId/edit, /journal/:tradeId, /journal/:tradeId/edit
- * routes, and back/forward buttons.
+ * routes, origin tracking for edit navigation, and back/forward buttons.
  */
 export function useAuthRoute() {
   const [match, setMatch] = useState<RouteMatch>(() =>
     resolveRouteMatch(window.location.pathname),
   )
+  const [editOrigin, setEditOrigin] = useState<EditTradeNavigationOrigin>(() =>
+    readEditOriginFromHistory(),
+  )
 
   useEffect(() => {
     const handlePopState = () => {
       setMatch(resolveRouteMatch(window.location.pathname))
+      setEditOrigin(readEditOriginFromHistory())
     }
 
     window.addEventListener('popstate', handlePopState)
@@ -80,11 +102,16 @@ export function useAuthRoute() {
   )
 
   const navigateToEditTrade = useCallback(
-    (tradeId: string, options?: { replace?: boolean }) => {
+    (
+      tradeId: string,
+      options?: { replace?: boolean; origin?: EditTradeNavigationOrigin },
+    ) => {
+      const origin: EditTradeNavigationOrigin = options?.origin ?? 'trade-details'
+      setEditOrigin(origin)
       commitRoute(
         buildEditTradePath(tradeId),
         { route: 'trade-edit', tradeId },
-        { authRoute: 'trade-edit', tradeId },
+        { authRoute: 'trade-edit', tradeId, editOrigin: origin },
         options,
       )
     },
@@ -119,12 +146,14 @@ export function useAuthRoute() {
   const openSignup = useCallback(() => navigate('signup'), [navigate])
   const openDashboard = useCallback(() => navigate('dashboard'), [navigate])
   const openTrades = useCallback(() => navigate('trades'), [navigate])
+  const openAddTrade = useCallback(() => navigate('add-trade'), [navigate])
   const openJournal = useCallback(() => navigate('journal'), [navigate])
   const closeAuth = useCallback(() => navigate('landing'), [navigate])
 
   return {
     route: match.route,
     tradeId: match.tradeId,
+    editOrigin,
     navigate,
     navigateToTradeDetails,
     navigateToEditTrade,
@@ -134,6 +163,7 @@ export function useAuthRoute() {
     openSignup,
     openDashboard,
     openTrades,
+    openAddTrade,
     openJournal,
     closeAuth,
   }

@@ -160,6 +160,7 @@ function makeSummary(accountId, currency = 'USD') {
     riskRewardRatio: null,
     profitFactor: null,
     profitFactorInfinite: false,
+    totalTrades: 0,
     totalClosedTrades: 0,
     openTradesCount: 0,
     performance: {
@@ -293,6 +294,15 @@ describe('trade-pnl-curve API integration & validation', () => {
       )
       assert.equal(isTradePnlCurveResponse(makeTradeCurveResponse(ACCOUNT_USD_ID, [])), true)
       assert.equal(isTradePnlCurveResponse(makeTradeCurveResponse(ACCOUNT_USD_ID)), true)
+      // Nullable closedAt is valid for undated closed trades with non-null netPnl
+      assert.equal(
+        isTradePnlCurveResponse(
+          makeTradeCurveResponse(ACCOUNT_USD_ID, [
+            { id: '1', instrument: 'EURUSD', netPnl: '-18.5000', closedAt: null },
+          ]),
+        ),
+        true,
+      )
 
       const invalid = await dashboardApi.getTradePnlCurve({
         accountId: ACCOUNT_USD_ID,
@@ -308,8 +318,8 @@ describe('trade-pnl-curve API integration & validation', () => {
   })
 })
 
-describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', () => {
-  it('plots exact individual trade net P&L sequentially and never computes running totals', async () => {
+describe('buildTradePnlCurveGeometry (cumulative trade P&L with individual tooltips)', () => {
+  it('computes exact cumulative BigInt running totals sequentially while keeping individual netPnl', async () => {
     const { layout, close } = await loadModules()
     try {
       // Pass out-of-order trades to prove chronological sorting by closedAt ASC, id ASC
@@ -334,24 +344,55 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
         geometry.points.map((p) => p.instrument),
         ['EURUSD', 'XAUUSD', 'NDX100', 'AUDUSD', 'USDCHF'],
       )
-      // Must preserve individual netPnl, NOT cumulative (-15, -45, -25, -25, +20)
+      // Preserves individual trade netPnl for tooltips
       assert.deepEqual(
         geometry.points.map((p) => p.formattedNetPnl),
         ['-$15.00', '-$30.00', '+$20.00', '$0.00', '+$45.00'],
       )
+      // Plots cumulative running sum: -15, -45, -25, -25, +20
+      assert.deepEqual(
+        geometry.points.map((p) => p.formattedCumulativePnl),
+        ['-$15.00', '-$45.00', '-$25.00', '-$25.00', '+$20.00'],
+      )
 
-      // Positive above zero line, negative below zero line, zero exactly on zero line
+      // Positive cumulative above zero line, negative below zero line
       assert.ok(geometry.zeroY !== null)
       assert.ok(geometry.points[0].y > geometry.zeroY)
       assert.ok(geometry.points[1].y > geometry.points[0].y)
-      assert.ok(geometry.points[2].y < geometry.zeroY)
-      assert.equal(geometry.points[3].y, geometry.zeroY)
-      assert.ok(geometry.points[4].y < geometry.points[2].y)
+      assert.ok(geometry.points[2].y < geometry.points[1].y)
+      assert.equal(geometry.points[3].y, geometry.points[2].y)
+      assert.ok(geometry.points[4].y < geometry.zeroY)
 
       // X-axis uses sequential # labels, never dates or UUIDs
       assert.deepEqual(
         geometry.xLabels.map((l) => l.label),
         ['#1', '#2', '#3', '#4', '#5'],
+      )
+    } finally {
+      await close()
+    }
+  })
+
+  it('orders dated trades before undated closed trades and reconciles 7-trade cumulative net P&L', async () => {
+    const { layout, close } = await loadModules()
+    try {
+      const sevenTrades = [
+        { id: '2256-dated', instrument: 'GBPUSD', netPnl: '117.5000', closedAt: '2027-01-02T10:00:00Z' },
+        { id: 'ffff-undated-1', instrument: 'EURUSD', netPnl: '-25.0000', closedAt: null },
+        { id: '9e98-undated-2', instrument: 'EURUSD', netPnl: '19.0000', closedAt: null },
+        { id: 'b00f-undated-3', instrument: 'EURUSD', netPnl: '0.0000', closedAt: null },
+        { id: 'c1e2-undated-4', instrument: 'EURUSD', netPnl: '-18.5000', closedAt: null },
+        { id: 'ca76-undated-5', instrument: 'EURUSD', netPnl: '0.0000', closedAt: null },
+        { id: '2168-undated-6', instrument: 'EURUSD', netPnl: '-18.5000', closedAt: null },
+      ]
+      const geometry = layout.buildTradePnlCurveGeometry(sevenTrades, 'USD')
+      assert.ok(geometry)
+      assert.equal(geometry.points.length, 7)
+      assert.equal(geometry.points[0].closingDateLabel, 'Jan 2, 2027')
+      assert.equal(geometry.points[1].closingDateLabel, '—')
+      assert.deepEqual(
+        geometry.points.map((p) => p.formattedCumulativePnl),
+        ['+$117.50', '+$92.50', '+$111.50', '+$111.50', '+$93.00', '+$93.00', '+$74.50'],
       )
     } finally {
       await close()
@@ -404,6 +445,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
       )
       assert.ok(large)
       assert.equal(large.points[0].formattedNetPnl, '+$9,007,199,254,740,993.1234')
+      assert.equal(large.points[0].formattedCumulativePnl, '+$9,007,199,254,740,993.1234')
       assert.ok(large.plotLeft > 84)
     } finally {
       await close()
@@ -436,7 +478,7 @@ describe('buildTradePnlCurveGeometry (individual trade P&L, never cumulative)', 
 })
 
 describe('TradePnlCurveCard component', () => {
-  it('renders #1..#N X-axis, individual P&L tooltip with instrument & closing date, and no dates on X-axis', async () => {
+  it('renders #1..#N X-axis, cumulative & individual P&L tooltip with instrument & closing date, and no dates on X-axis', async () => {
     const { TradePnlCurveCard, close } = await loadModules()
     try {
       const html = renderToStaticMarkup(
@@ -466,10 +508,9 @@ describe('TradePnlCurveCard component', () => {
       assert.match(html, /<dt>Instrument<\/dt>/)
       assert.match(html, /data-tooltip-trade-instrument="true"[^>]*>XAUUSD</)
       assert.doesNotMatch(html, /<dt>Symbol<\/dt>/)
+      assert.match(html, /data-tooltip-cumulative-pnl="true"[^>]*>-\$45\.00</)
       assert.match(html, /data-tooltip-trade-pnl="true"[^>]*>-\$30\.00</)
       assert.match(html, /data-tooltip-trade-closed-at="true"[^>]*>Dec 2, 2026</)
-      // Must NOT display cumulative sum (-$45.00) in tooltip
-      assert.doesNotMatch(html, /-\$45\.00/)
       // X-axis must not display calendar dates
       const xAxisMatch = /<g class="dash-pnl-chart__x-axis"[^>]*>([\s\S]*?)<\/g>/.exec(html)
       assert.ok(xAxisMatch)

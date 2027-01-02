@@ -239,12 +239,20 @@ function renderDataCell(
           {trade.instrument}
         </td>
       )
-    case 'tradeDate':
+    case 'tradeDate': {
+      const text = formatTradeDate(trade.tradeDate, timezone)
+      const unavailable = text === KPI_UNAVAILABLE
       return (
-        <td key={col.key} className="trades-table__td trades-table__td--date" data-trade-cell="tradeDate">
-          {formatTradeDate(trade.tradeDate, timezone)}
+        <td
+          key={col.key}
+          className={`trades-table__td trades-table__td--date${unavailable ? ' trades-table__cell--muted' : ''}`}
+          data-trade-cell="tradeDate"
+          aria-label={unavailable ? 'Unavailable' : undefined}
+        >
+          {text}
         </td>
       )
+    }
     case 'side':
       return (
         <td key={col.key} className="trades-table__td trades-table__td--center" data-trade-cell="side">
@@ -259,24 +267,48 @@ function renderDataCell(
           {formatRatioDecimal(trade.quantity, 2)}
         </td>
       )
-    case 'fees':
+    case 'fees': {
+      const text = formatCurrencyBalance(trade.fees, currency)
+      const unavailable = text === KPI_UNAVAILABLE
       return (
-        <td key={col.key} className="trades-table__td trades-table__td--num" data-trade-cell="fees">
-          {formatCurrencyBalance(trade.fees, currency)}
+        <td
+          key={col.key}
+          className={`trades-table__td trades-table__td--num${unavailable ? ' trades-table__cell--muted' : ''}`}
+          data-trade-cell="fees"
+          aria-label={unavailable ? 'Unavailable' : undefined}
+        >
+          {text}
         </td>
       )
-    case 'swapFee':
+    }
+    case 'swapFee': {
+      const text = formatCurrencyBalance(trade.swapFee, currency)
+      const unavailable = text === KPI_UNAVAILABLE
       return (
-        <td key={col.key} className="trades-table__td trades-table__td--num" data-trade-cell="swapFee">
-          {formatCurrencyBalance(trade.swapFee, currency)}
+        <td
+          key={col.key}
+          className={`trades-table__td trades-table__td--num${unavailable ? ' trades-table__cell--muted' : ''}`}
+          data-trade-cell="swapFee"
+          aria-label={unavailable ? 'Unavailable' : undefined}
+        >
+          {text}
         </td>
       )
-    case 'entryPrice':
+    }
+    case 'entryPrice': {
+      const text = formatTradePrice(trade.entryPrice)
+      const unavailable = text === KPI_UNAVAILABLE
       return (
-        <td key={col.key} className="trades-table__td trades-table__td--num" data-trade-cell="entryPrice">
-          {formatTradePrice(trade.entryPrice)}
+        <td
+          key={col.key}
+          className={`trades-table__td trades-table__td--num${unavailable ? ' trades-table__cell--muted' : ''}`}
+          data-trade-cell="entryPrice"
+          aria-label={unavailable ? 'Unavailable' : undefined}
+        >
+          {text}
         </td>
       )
+    }
     case 'exitPrice': {
       const text = formatTradePrice(trade.exitPrice)
       const unavailable = text === KPI_UNAVAILABLE

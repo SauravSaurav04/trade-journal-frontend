@@ -68,6 +68,7 @@ export interface DashboardSummaryResponse {
   riskRewardRatio: string | null
   profitFactor: string | null
   profitFactorInfinite: boolean
+  totalTrades: number
   totalClosedTrades: number
   openTradesCount: number
   performance: PerformanceSummary
@@ -94,7 +95,7 @@ export interface TradePnlCurveItem {
   id: string
   instrument: string
   netPnl: string
-  closedAt: string
+  closedAt: string | null
 }
 
 export interface TradePnlCurveResponse {
@@ -144,15 +145,15 @@ export interface RecentTradeItem {
   status: TradeStatus
   strategyId: string | null
   strategyName: string | null
-  entryPrice: string
+  entryPrice: string | null
   exitPrice: string | null
   quantity: string
-  fees: string
-  swapFee: string
+  fees: string | null
+  swapFee: string | null
   plannedRisk: string | null
   netPnl: string | null
   rMultiple: string | null
-  openedAt: string
+  openedAt: string | null
   closedAt: string | null
 }
 

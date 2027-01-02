@@ -269,6 +269,7 @@ export function isDashboardSummaryResponse(
     isNullableDecimalString(value.riskRewardRatio) &&
     isNullableDecimalString(value.profitFactor) &&
     typeof value.profitFactorInfinite === 'boolean' &&
+    isNonNegativeInteger(value.totalTrades) &&
     isNonNegativeInteger(value.totalClosedTrades) &&
     isNonNegativeInteger(value.openTradesCount) &&
     isPerformanceSummary(value.performance)
@@ -313,7 +314,7 @@ function isTradePnlCurveItem(value: unknown): value is TradePnlCurveItem {
     isNonEmptyString(value.id) &&
     isNonEmptyString(value.instrument) &&
     isDecimalString(value.netPnl) &&
-    isNonEmptyString(value.closedAt)
+    isNullableString(value.closedAt)
   )
 }
 
@@ -379,15 +380,15 @@ function isRecentTradeItem(value: unknown): value is RecentTradeItem {
     isTradeStatus(value.status) &&
     isNullableString(value.strategyId) &&
     isNullableString(value.strategyName) &&
-    isDecimalString(value.entryPrice) &&
+    isNullableDecimalString(value.entryPrice) &&
     isNullableDecimalString(value.exitPrice) &&
     isDecimalString(value.quantity) &&
-    isDecimalString(value.fees) &&
-    isDecimalString(value.swapFee) &&
+    isNullableDecimalString(value.fees) &&
+    isNullableDecimalString(value.swapFee) &&
     isNullableNonNegativeScale4DecimalString(value.plannedRisk) &&
     isNullableDecimalString(value.netPnl) &&
     isNullableDecimalString(value.rMultiple) &&
-    isNonEmptyString(value.openedAt) &&
+    isNullableString(value.openedAt) &&
     isNullableString(value.closedAt)
   )
 }

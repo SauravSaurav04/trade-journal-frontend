@@ -4,6 +4,7 @@ export type AuthRoute =
   | 'signup'
   | 'dashboard'
   | 'trades'
+  | 'add-trade'
   | 'trade-details'
   | 'trade-edit'
   | 'journal'

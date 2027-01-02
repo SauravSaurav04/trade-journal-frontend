@@ -36,6 +36,10 @@ const DONUT_RADIUS = 68
 const DONUT_STROKE_WIDTH = 20
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS
 
+function getCountedOutcomes(data: TradeOutcomesResponse): number {
+  return data.wins + data.losses + data.breakEven
+}
+
 function resolveOutcomesStatus(
   tradeOutcomes: ResourceState<TradeOutcomesResponse>,
   selectedAccountId: string | null | undefined,
@@ -48,12 +52,8 @@ function resolveOutcomesStatus(
     if (selectedAccountId && tradeOutcomes.data.accountId !== selectedAccountId) {
       return { status: 'loading', data: null }
     }
-    if (
-      tradeOutcomes.data.totalClosedTrades === 0 ||
-      (tradeOutcomes.data.wins === 0 &&
-        tradeOutcomes.data.losses === 0 &&
-        tradeOutcomes.data.breakEven === 0)
-    ) {
+    const countedOutcomes = getCountedOutcomes(tradeOutcomes.data)
+    if (tradeOutcomes.data.totalClosedTrades === 0 || countedOutcomes === 0) {
       return { status: 'empty', data: tradeOutcomes.data }
     }
     return { status: 'ready', data: tradeOutcomes.data }
@@ -126,8 +126,8 @@ interface ArcSegment {
   dashOffset: number
 }
 
-function buildArcSegments(items: readonly OutcomeItem[], totalClosedTrades: number): ArcSegment[] {
-  if (totalClosedTrades <= 0) {
+function buildArcSegments(items: readonly OutcomeItem[], countedOutcomes: number): ArcSegment[] {
+  if (countedOutcomes <= 0) {
     return []
   }
   const segments: ArcSegment[] = []
@@ -136,7 +136,7 @@ function buildArcSegments(items: readonly OutcomeItem[], totalClosedTrades: numb
     if (item.count <= 0) {
       continue
     }
-    const segmentLength = (item.count / totalClosedTrades) * DONUT_CIRCUMFERENCE
+    const segmentLength = (item.count / countedOutcomes) * DONUT_CIRCUMFERENCE
     segments.push({
       item,
       dashArray: `${segmentLength} ${DONUT_CIRCUMFERENCE}`,
@@ -184,13 +184,22 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
   const activeItem =
     activeCategory !== null ? items.find((item) => item.key === activeCategory) ?? null : null
 
-  // Build SVG arc segments only for categories with count > 0 (never draw zero-value slices).
-  const arcSegments = data ? buildArcSegments(items, data.totalClosedTrades) : []
+  const countedOutcomes = data ? getCountedOutcomes(data) : 0
+  const missingPnlCount = data ? Math.max(0, data.totalClosedTrades - countedOutcomes) : 0
+  const hasMissingPnl = missingPnlCount > 0
+
+  // Build SVG arc segments using countedOutcomes (wins + losses + breakEven) so arc
+  // proportions match backend winPercent/lossPercent/breakEvenPercent.
+  const arcSegments = data ? buildArcSegments(items, countedOutcomes) : []
 
   const chartDescription = data
-    ? `${data.totalClosedTrades} closed ${
-        data.totalClosedTrades === 1 ? 'trade' : 'trades'
-      }: ${items.map((item) => item.ariaSummary).join(', ')}.`
+    ? hasMissingPnl
+      ? `${countedOutcomes} closed ${countedOutcomes === 1 ? 'trade' : 'trades'} with P&L (${data.totalClosedTrades} closed, ${missingPnlCount} missing P&L): ${items
+          .map((item) => item.ariaSummary)
+          .join(', ')}.`
+      : `${data.totalClosedTrades} closed ${
+          data.totalClosedTrades === 1 ? 'trade' : 'trades'
+        }: ${items.map((item) => item.ariaSummary).join(', ')}.`
     : ''
 
   return (
@@ -206,7 +215,9 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
         </h2>
         {status === 'ready' && data && (
           <span className="dash-outcomes-card__meta">
-            {data.totalClosedTrades} closed {data.totalClosedTrades === 1 ? 'trade' : 'trades'}
+            {hasMissingPnl
+              ? `${data.totalClosedTrades} closed · ${missingPnlCount} missing P&L`
+              : `${data.totalClosedTrades} closed ${data.totalClosedTrades === 1 ? 'trade' : 'trades'}`}
           </span>
         )}
       </div>
@@ -226,9 +237,17 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
       {status === 'empty' && (
         <div className="dash-outcomes-card__state" role="status" aria-live="polite">
           <div className="dash-outcomes-card__state-icon">{EmptyOutcomesIcon}</div>
-          <p className="dash-outcomes-card__state-title">No closed trades in this period</p>
+          <p className="dash-outcomes-card__state-title">
+            {data && data.totalClosedTrades > 0
+              ? 'No closed trades with P&L recorded'
+              : 'No closed trades in this period'}
+          </p>
           <p className="dash-outcomes-card__state-message">
-            Win, loss, and break-even counts will appear once trades close in the selected range.
+            {data && data.totalClosedTrades > 0
+              ? `${data.totalClosedTrades} closed ${
+                  data.totalClosedTrades === 1 ? 'trade has' : 'trades have'
+                } no recorded P&L in this period.`
+              : 'Win, loss, and break-even counts will appear once trades close in the selected range.'}
           </p>
         </div>
       )}
@@ -336,14 +355,20 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
                   }`}
                   data-outcomes-center-value="true"
                 >
-                  {activeItem ? activeItem.count : data.totalClosedTrades}
+                  {activeItem
+                    ? activeItem.count
+                    : hasMissingPnl
+                      ? countedOutcomes
+                      : data.totalClosedTrades}
                 </span>
                 <span className="dash-outcomes-donut__center-label" data-outcomes-center-label="true">
                   {activeItem
                     ? `${activeItem.label} · ${activeItem.formattedPercent}`
-                    : data.totalClosedTrades === 1
-                      ? 'Closed Trade'
-                      : 'Closed Trades'}
+                    : hasMissingPnl
+                      ? 'with P&L'
+                      : data.totalClosedTrades === 1
+                        ? 'Closed Trade'
+                        : 'Closed Trades'}
                 </span>
               </div>
             </div>
@@ -395,7 +420,7 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
           </div>
 
           <dl className="dash-outcomes-stats" aria-label="Outcome averages and totals">
-            <div className="dash-outcomes-stat">
+            <div className="dash-outcomes-stat" title="Sum of positive Net P&L from closed trades">
               <dt className="dash-outcomes-stat__label">Gross Profit</dt>
               <dd
                 data-outcomes-stat="gross-profit"
@@ -409,7 +434,7 @@ export const TradeOutcomesCard: React.FC<TradeOutcomesCardProps> = ({
               </dd>
             </div>
 
-            <div className="dash-outcomes-stat">
+            <div className="dash-outcomes-stat" title="Absolute sum of negative Net P&L from closed trades">
               <dt className="dash-outcomes-stat__label">Gross Loss</dt>
               <dd
                 data-outcomes-stat="gross-loss"

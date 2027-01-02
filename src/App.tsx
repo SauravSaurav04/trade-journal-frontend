@@ -27,6 +27,9 @@ const TradeDetailsPage = lazy(() =>
 const EditTradePage = lazy(() =>
   import('./pages/EditTradePage.tsx').then((m) => ({ default: m.EditTradePage })),
 )
+const AddTradePage = lazy(() =>
+  import('./pages/AddTradePage.tsx').then((m) => ({ default: m.AddTradePage })),
+)
 const JournalPage = lazy(() =>
   import('./pages/JournalPage.tsx').then((m) => ({ default: m.JournalPage })),
 )
@@ -47,6 +50,7 @@ function App() {
   const {
     route,
     tradeId,
+    editOrigin,
     navigate,
     navigateToTradeDetails,
     navigateToEditTrade,
@@ -62,6 +66,9 @@ function App() {
   const [tradesSnapshot, setTradesSnapshot] = useState<TradesPageSnapshot | null>(null)
   const [journalSnapshot, setJournalSnapshot] = useState<TradesViewSnapshot | null>(null)
   const [tradeDetailNotice, setTradeDetailNotice] = useState<string | null>(null)
+  const [previousWorkspaceRoute, setPreviousWorkspaceRoute] = useState<
+    Exclude<AppWorkspaceRoute, 'add-trade'>
+  >('trades')
   const isAuthOpen = route === 'login' || route === 'signup'
   const protectedView = resolveProtectedRouteView(route, authState)
 
@@ -118,6 +125,18 @@ function App() {
 
     const handleWorkspaceNavigate = (next: AppWorkspaceRoute) => {
       setTradeDetailNotice(null)
+      if (next === 'add-trade') {
+        if (route === 'dashboard' || route === 'trades' || route === 'journal') {
+          setPreviousWorkspaceRoute(route)
+        } else if (route === 'journal-trade' || route === 'journal-edit') {
+          setPreviousWorkspaceRoute('journal')
+        } else if (route === 'trade-details' || route === 'trade-edit') {
+          setPreviousWorkspaceRoute('trades')
+        }
+        navigate('add-trade')
+        return
+      }
+      setPreviousWorkspaceRoute(next)
       if (next === 'dashboard') {
         openDashboard()
         return
@@ -131,11 +150,37 @@ function App() {
       </WorkspaceSidebarProvider>
     )
 
+    if (route === 'add-trade') {
+      return wrapLazy(
+        <AddTradePage
+          user={authState.user}
+          onNavigate={handleWorkspaceNavigate}
+          onCancel={() => {
+            setTradeDetailNotice(null)
+            navigate(previousWorkspaceRoute)
+          }}
+          onSaved={(created, uploadedScreenshotCount = 0) => {
+            const screenshotSuffix =
+              uploadedScreenshotCount > 0
+                ? ` with ${uploadedScreenshotCount} ${
+                    uploadedScreenshotCount === 1 ? 'screenshot' : 'screenshots'
+                  }`
+                : ''
+            setTradeDetailNotice(
+              `Trade #${created.tradeNumber} (${created.instrument}) created successfully${screenshotSuffix}.`,
+            )
+            navigateToTradeDetails(created.id, { replace: true })
+          }}
+        />,
+      )
+    }
+
     if (route === 'trade-edit') {
       return wrapLazy(
         <EditTradePage
           key={tradeId ?? 'invalid'}
           tradeId={tradeId ?? ''}
+          editOrigin={editOrigin}
           user={authState.user}
           onNavigate={handleWorkspaceNavigate}
           onBackToTrades={() => {
@@ -144,13 +189,27 @@ function App() {
           }}
           onCancel={() => {
             setTradeDetailNotice(null)
-            if (tradeId) {
+            if (editOrigin === 'dashboard') {
+              navigate('dashboard')
+            } else if (editOrigin === 'trades') {
+              navigate('trades')
+            } else if (tradeId) {
               navigateToTradeDetails(tradeId)
             } else {
               navigate('trades')
             }
           }}
           onSaved={(updated) => {
+            if (editOrigin === 'dashboard') {
+              setTradeDetailNotice(null)
+              navigate('dashboard', { replace: true })
+              return
+            }
+            if (editOrigin === 'trades') {
+              setTradeDetailNotice(null)
+              navigate('trades', { replace: true })
+              return
+            }
             setTradeDetailNotice(
               `Trade #${updated.tradeNumber} (${updated.instrument}) updated successfully.`,
             )
@@ -176,7 +235,7 @@ function App() {
           }}
           onEditTrade={(id) => {
             setTradeDetailNotice(null)
-            navigateToEditTrade(id)
+            navigateToEditTrade(id, { origin: 'trade-details' })
           }}
         />,
       )
@@ -237,7 +296,7 @@ function App() {
           }}
           onEditTrade={(id) => {
             setTradeDetailNotice(null)
-            navigateToEditTrade(id)
+            navigateToEditTrade(id, { origin: 'trades' })
           }}
           onNavigate={handleWorkspaceNavigate}
         />,
@@ -245,7 +304,18 @@ function App() {
     }
 
     return wrapLazy(
-      <DashboardPage user={authState.user} onNavigate={handleWorkspaceNavigate} />,
+      <DashboardPage
+        user={authState.user}
+        onNavigate={handleWorkspaceNavigate}
+        onViewTrade={(id) => {
+          setTradeDetailNotice(null)
+          navigateToTradeDetails(id)
+        }}
+        onEditTrade={(id) => {
+          setTradeDetailNotice(null)
+          navigateToEditTrade(id, { origin: 'dashboard' })
+        }}
+      />,
     )
   }
 

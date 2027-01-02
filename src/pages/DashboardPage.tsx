@@ -13,9 +13,16 @@ import type { UserResponse } from '../types/auth.ts'
 export interface DashboardPageProps {
   user: UserResponse | null
   onNavigate?: (route: AppWorkspaceRoute) => void
+  onViewTrade?: (tradeId: string) => void
+  onEditTrade?: (tradeId: string) => void
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onNavigate }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({
+  user,
+  onNavigate,
+  onViewTrade,
+  onEditTrade,
+}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [curveView, setCurveView] = useState<'trade' | 'daily'>('trade')
   const dashboard = useDashboardData()
@@ -175,6 +182,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ user, onNavigate }
                   recentTrades={dashboard.recentTrades}
                   currency={activeCurrency}
                   selectedAccountId={dashboard.selectedAccountId}
+                  timezone={dashboard.timezone}
+                  onViewTrade={onViewTrade}
+                  onEditTrade={onEditTrade}
                 />
               </section>
             </>

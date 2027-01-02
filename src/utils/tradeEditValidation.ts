@@ -55,7 +55,79 @@ const MAX_NOTES_LENGTH = 10000
 const MAX_PRICE_QTY_INT_DIGITS = 11
 const MAX_MONEY_INT_DIGITS = 15
 const MAX_R_MULTIPLE_INT_DIGITS = 6
+const MAX_SCALE_8 = 8
 const MAX_SCALE_4 = 4
+const MAX_MONEY_SCALED_4 = 9999999999999999999n // 999,999,999,999,999.9999
+
+export type HybridNetPnlResult =
+  | { mode: 'auto'; value: string; error?: string }
+  | { mode: 'manual' }
+
+function parseScaled4BigInt(raw: string): bigint | null {
+  const trimmed = raw.trim()
+  if (!trimmed || !SIGNED_DECIMAL_PATTERN.test(trimmed)) {
+    return null
+  }
+  const isNegative = trimmed.startsWith('-')
+  const unsigned = isNegative ? trimmed.slice(1) : trimmed
+  const [intPart, fracPart = ''] = unsigned.split('.')
+  if (fracPart.replace(/0+$/, '').length > MAX_SCALE_4) {
+    return null
+  }
+  if ((intPart.replace(/^0+/, '') || '').length > MAX_MONEY_INT_DIGITS) {
+    return null
+  }
+  const paddedFrac = fracPart.padEnd(MAX_SCALE_4, '0').slice(0, MAX_SCALE_4)
+  const magnitude = BigInt(`${intPart}${paddedFrac}`)
+  if (magnitude === 0n) {
+    return 0n
+  }
+  return isNegative ? -magnitude : magnitude
+}
+
+function scaled4BigIntToDecimal(value: bigint): string {
+  const isNegative = value < 0n
+  const abs = isNegative ? -value : value
+  const digits = abs.toString().padStart(MAX_SCALE_4 + 1, '0')
+  const splitAt = digits.length - MAX_SCALE_4
+  const raw = `${isNegative ? '-' : ''}${digits.slice(0, splitAt)}.${digits.slice(splitAt)}`
+  return trimTrailingZeros(raw, 2)
+}
+
+/**
+ * Authoritative frontend mirror of backend `Trade.resolveHybridNetPnl` using exact BigInt arithmetic.
+ * - When Gross P&L, Fees (>= 0), and Swap Fee are all non-blank and valid 4-decimal values:
+ *   returns `{ mode: 'auto', value }` where `value = Gross P&L - Fees - Swap Fee`.
+ * - Otherwise returns `{ mode: 'manual' }`.
+ */
+export function computeHybridNetPnl(
+  grossPnlRaw: string,
+  feesRaw: string,
+  swapFeeRaw: string,
+): HybridNetPnlResult {
+  const gross = parseScaled4BigInt(grossPnlRaw)
+  const fees = parseScaled4BigInt(feesRaw)
+  const swap = parseScaled4BigInt(swapFeeRaw)
+
+  if (gross === null || fees === null || swap === null || fees < 0n) {
+    return { mode: 'manual' }
+  }
+
+  const net = gross - fees - swap
+  const abs = net < 0n ? -net : net
+  if (abs > MAX_MONEY_SCALED_4) {
+    return {
+      mode: 'auto',
+      value: '',
+      error: 'Calculated Net P&L exceeds maximum supported precision.',
+    }
+  }
+
+  return {
+    mode: 'auto',
+    value: scaled4BigIntToDecimal(net),
+  }
+}
 
 export const ASSET_CLASS_OPTIONS: readonly AssetClass[] = [
   'FOREX',
@@ -125,14 +197,14 @@ export function createTradeEditFormValues(trade: TradeDetailResponse): TradeEdit
     assetClass: trade.assetClass,
     side: trade.side,
     status: trade.status,
-    entryPrice: trimTrailingZeros(trade.entryPrice, 2),
-    exitPrice: trimTrailingZeros(trade.exitPrice, 2),
+    entryPrice: trade.entryPrice != null ? trimTrailingZeros(trade.entryPrice, 2) : '',
+    exitPrice: trade.exitPrice != null ? trimTrailingZeros(trade.exitPrice, 2) : '',
     quantity: trimTrailingZeros(trade.quantity, 0),
-    stopLoss: trimTrailingZeros(trade.stopLoss, 0),
-    takeProfit: trimTrailingZeros(trade.takeProfit, 0),
-    plannedRisk: trimTrailingZeros(trade.plannedRisk, 0),
-    fees: trimTrailingZeros(trade.fees, 2),
-    swapFee: trimTrailingZeros(trade.swapFee, 2),
+    stopLoss: trade.stopLoss != null ? trimTrailingZeros(trade.stopLoss, 0) : '',
+    takeProfit: trade.takeProfit != null ? trimTrailingZeros(trade.takeProfit, 0) : '',
+    plannedRisk: trade.plannedRisk != null ? trimTrailingZeros(trade.plannedRisk, 0) : '',
+    fees: trade.fees != null ? trimTrailingZeros(trade.fees, 2) : '',
+    swapFee: trade.swapFee != null ? trimTrailingZeros(trade.swapFee, 2) : '',
     grossPnl: trade.grossPnl != null ? trimTrailingZeros(trade.grossPnl, 2) : '',
     netPnl: trade.netPnl != null ? trimTrailingZeros(trade.netPnl, 2) : '',
     rMultiple: trade.rMultiple != null ? trimTrailingZeros(trade.rMultiple, 0) : '',
@@ -170,6 +242,9 @@ function validatePositivePriceQty(
   if (exceedsIntegerDigits(trimmed, MAX_PRICE_QTY_INT_DIGITS)) {
     return `${label} exceeds maximum supported precision.`
   }
+  if (exceedsFractionDigits(trimmed, MAX_SCALE_8)) {
+    return `${label} must have at most ${MAX_SCALE_8} decimal places.`
+  }
   return undefined
 }
 
@@ -187,6 +262,9 @@ function validateNonNegativeMoney(
   }
   if (exceedsIntegerDigits(trimmed, MAX_MONEY_INT_DIGITS)) {
     return `${label} exceeds maximum supported precision.`
+  }
+  if (exceedsFractionDigits(trimmed, MAX_SCALE_4)) {
+    return `${label} must have at most ${MAX_SCALE_4} decimal places.`
   }
   return undefined
 }
@@ -256,7 +334,7 @@ export function validateTradeEditForm(
     errors.instrument = `Instrument must not exceed ${MAX_INSTRUMENT_LENGTH} characters.`
   }
 
-  const entryErr = validatePositivePriceQty(form.entryPrice, 'Entry price', true)
+  const entryErr = validatePositivePriceQty(form.entryPrice, 'Entry price', false)
   if (entryErr) errors.entryPrice = entryErr
 
   const qtyErr = validatePositivePriceQty(form.quantity, 'Quantity', true)
@@ -268,51 +346,75 @@ export function validateTradeEditForm(
   const tpErr = validatePositivePriceQty(form.takeProfit, 'Take profit', false)
   if (tpErr) errors.takeProfit = tpErr
 
-  const feesErr = validateNonNegativeMoney(form.fees, 'Fees', true)
+  const feesErr = validateNonNegativeMoney(form.fees, 'Fees', false)
   if (feesErr) errors.fees = feesErr
 
-  const swapErr = validateSignedMoney(form.swapFee, 'Swap fee')
+  const swapErr = validateSignedMoney(form.swapFee, 'Swap fee', {
+    required: false,
+    maxIntDigits: MAX_MONEY_INT_DIGITS,
+    maxScale: MAX_SCALE_4,
+  })
   if (swapErr) errors.swapFee = swapErr
 
   const riskErr = validateNonNegativeMoney(form.plannedRisk, 'Planned risk', false)
   if (riskErr) errors.plannedRisk = riskErr
 
-  const openedChanged = form.openedAtLocal !== formatIsoToLocalDateTimeInput(original.openedAt)
-  const resolvedOpenedIso = openedChanged
-    ? parseLocalDateTimeInputToIso(form.openedAtLocal)
-    : original.openedAt
-  if (!resolvedOpenedIso) {
+  const origOpenedLocal = formatIsoToLocalDateTimeInput(original.openedAt)
+  const openedRaw = form.openedAtLocal.trim()
+  const openedChanged = form.openedAtLocal !== origOpenedLocal
+  const resolvedOpenedIso =
+    openedRaw === ''
+      ? null
+      : openedChanged
+        ? parseLocalDateTimeInputToIso(form.openedAtLocal)
+        : original.openedAt
+  if (openedRaw !== '' && !resolvedOpenedIso) {
     errors.openedAt = 'Opened at must be a valid date and time.'
   }
 
   if (form.status === 'CLOSED') {
-    const exitErr = validatePositivePriceQty(form.exitPrice, 'Exit price', true)
+    const exitErr = validatePositivePriceQty(form.exitPrice, 'Exit price', false)
     if (exitErr) errors.exitPrice = exitErr
 
-    const closedChanged = form.closedAtLocal !== formatIsoToLocalDateTimeInput(original.closedAt)
-    const resolvedClosedIso = closedChanged
-      ? parseLocalDateTimeInputToIso(form.closedAtLocal)
-      : original.closedAt
-    if (!resolvedClosedIso) {
-      errors.closedAt = 'Closed at is required when closing a trade.'
-    } else if (resolvedOpenedIso && Date.parse(resolvedClosedIso) < Date.parse(resolvedOpenedIso)) {
+    const origClosedLocal = formatIsoToLocalDateTimeInput(original.closedAt)
+    const closedRaw = form.closedAtLocal.trim()
+    const closedChanged = form.closedAtLocal !== origClosedLocal
+    const resolvedClosedIso =
+      closedRaw === ''
+        ? null
+        : closedChanged
+          ? parseLocalDateTimeInputToIso(form.closedAtLocal)
+          : original.closedAt
+    if (closedRaw !== '' && !resolvedClosedIso) {
+      errors.closedAt = 'Closed at must be a valid date and time.'
+    } else if (
+      resolvedOpenedIso &&
+      resolvedClosedIso &&
+      Date.parse(resolvedClosedIso) < Date.parse(resolvedOpenedIso)
+    ) {
       errors.closedAt = 'Closed at must not be earlier than Opened at.'
     }
 
-    const requireManualPnl = original.status === 'CLOSED'
     const grossErr = validateSignedMoney(form.grossPnl, 'Gross P&L', {
-      required: requireManualPnl,
+      required: false,
       maxIntDigits: MAX_MONEY_INT_DIGITS,
       maxScale: MAX_SCALE_4,
     })
     if (grossErr) errors.grossPnl = grossErr
 
-    const netErr = validateSignedMoney(form.netPnl, 'Net P&L', {
-      required: requireManualPnl,
-      maxIntDigits: MAX_MONEY_INT_DIGITS,
-      maxScale: MAX_SCALE_4,
-    })
-    if (netErr) errors.netPnl = netErr
+    const hybridNet = computeHybridNetPnl(form.grossPnl, form.fees, form.swapFee)
+    if (hybridNet.mode === 'auto') {
+      if (hybridNet.error) {
+        errors.netPnl = hybridNet.error
+      }
+    } else {
+      const netErr = validateSignedMoney(form.netPnl, 'Net P&L', {
+        required: false,
+        maxIntDigits: MAX_MONEY_INT_DIGITS,
+        maxScale: MAX_SCALE_4,
+      })
+      if (netErr) errors.netPnl = netErr
+    }
 
     const rErr = validateSignedMoney(form.rMultiple, 'R Multiple', {
       required: false,
@@ -348,7 +450,8 @@ export function validateTradeEditForm(
 /**
  * Builds a minimal PATCH payload containing only changed editable fields.
  * Explicit null is emitted when the user clears a nullable field (strategyId,
- * stopLoss, takeProfit, plannedRisk, rMultiple, notes).
+ * entryPrice, openedAt, fees, swapFee, exitPrice, closedAt, stopLoss, takeProfit,
+ * plannedRisk, grossPnl, netPnl, rMultiple, notes).
  * tradeNumber (and userId) are never included.
  */
 export function buildTradeUpdatePayload(
@@ -378,7 +481,7 @@ export function buildTradeUpdatePayload(
     payload.status = 'CLOSED'
   }
   if (!decimalsEqual(form.entryPrice, original.entryPrice)) {
-    payload.entryPrice = form.entryPrice.trim()
+    payload.entryPrice = form.entryPrice.trim() === '' ? null : form.entryPrice.trim()
   }
   if (!decimalsEqual(form.quantity, original.quantity)) {
     payload.quantity = form.quantity.trim()
@@ -393,29 +496,37 @@ export function buildTradeUpdatePayload(
     payload.plannedRisk = form.plannedRisk.trim() === '' ? null : form.plannedRisk.trim()
   }
   if (!decimalsEqual(form.fees, original.fees)) {
-    payload.fees = form.fees.trim()
+    payload.fees = form.fees.trim() === '' ? null : form.fees.trim()
   }
   if (!decimalsEqual(form.swapFee, original.swapFee)) {
-    payload.swapFee = form.swapFee.trim()
+    payload.swapFee = form.swapFee.trim() === '' ? null : form.swapFee.trim()
   }
 
   const origOpenedLocal = formatIsoToLocalDateTimeInput(original.openedAt)
   if (form.openedAtLocal !== origOpenedLocal) {
-    const parsed = parseLocalDateTimeInputToIso(form.openedAtLocal)
-    if (parsed) {
-      payload.openedAt = parsed
+    if (form.openedAtLocal.trim() === '') {
+      payload.openedAt = null
+    } else {
+      const parsed = parseLocalDateTimeInputToIso(form.openedAtLocal)
+      if (parsed) {
+        payload.openedAt = parsed
+      }
     }
   }
 
   if (form.status === 'CLOSED') {
     if (!decimalsEqual(form.exitPrice, original.exitPrice)) {
-      payload.exitPrice = form.exitPrice.trim()
+      payload.exitPrice = form.exitPrice.trim() === '' ? null : form.exitPrice.trim()
     }
     const origClosedLocal = formatIsoToLocalDateTimeInput(original.closedAt)
     if (form.closedAtLocal !== origClosedLocal) {
-      const parsed = parseLocalDateTimeInputToIso(form.closedAtLocal)
-      if (parsed) {
-        payload.closedAt = parsed
+      if (form.closedAtLocal.trim() === '') {
+        payload.closedAt = null
+      } else {
+        const parsed = parseLocalDateTimeInputToIso(form.closedAtLocal)
+        if (parsed) {
+          payload.closedAt = parsed
+        }
       }
     }
 
@@ -428,7 +539,8 @@ export function buildTradeUpdatePayload(
       payload.grossPnl = grossTrimmed === '' ? null : grossTrimmed
     }
 
-    const netTrimmed = form.netPnl.trim()
+    const hybridNet = computeHybridNetPnl(form.grossPnl, form.fees, form.swapFee)
+    const netTrimmed = hybridNet.mode === 'auto' ? hybridNet.value : form.netPnl.trim()
     if (original.status === 'OPEN') {
       if (netTrimmed !== '') {
         payload.netPnl = netTrimmed

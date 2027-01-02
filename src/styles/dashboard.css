@@ -2187,13 +2187,13 @@
 
 .dash-trades-table {
   width: 100%;
-  min-width: 530px;
+  min-width: 600px;
   border-collapse: collapse;
   font-size: 0.75rem;
 }
 
 .dash-trades__th {
-  padding: 0.28rem 0.25rem;
+  padding: 0.28rem 0.28rem;
   text-align: left;
   font-size: 0.63rem;
   font-weight: 600;
@@ -2205,28 +2205,71 @@
 }
 
 .dash-trades__th:first-child {
-  width: 34px;
   padding-left: 0.15rem;
-  padding-right: 0.35rem;
-}
-
-.dash-trades__th:nth-child(8) {
-  width: 28px;
-  padding-left: 0.4rem;
+  padding-right: 0.4rem;
 }
 
 .dash-trades__th:nth-child(5),
 .dash-trades__th:nth-child(6),
-.dash-trades__th:nth-child(7),
-.dash-trades__th:nth-child(8),
-.dash-trades__th:nth-child(9) {
+.dash-trades__th:nth-child(7) {
   text-align: right;
 }
 
-.dash-trades__th:last-child,
-.dash-trades__td:last-child {
+.dash-trades__th:nth-child(8) {
+  text-align: center;
+  padding-left: 0.45rem;
+  padding-right: 0.35rem;
+}
+
+.dash-trades__th--action,
+.dash-trades__td--action {
+  width: 68px;
+  padding-left: 0.25rem;
   padding-right: 0.15rem;
-  text-align: right;
+  text-align: center;
+}
+
+.dash-trades__td--status {
+  text-align: center;
+  padding-left: 0.45rem;
+  padding-right: 0.35rem;
+}
+
+.dash-trades__td--date {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-trades__edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.dash-trades__edit-btn:hover {
+  color: var(--color-gold-bright);
+  background-color: var(--color-gold-soft);
+  border-color: var(--color-gold-border);
+}
+
+.dash-trades__edit-btn:focus-visible {
+  outline: 2px solid var(--color-gold-primary);
+  outline-offset: 2px;
+  color: var(--color-gold-bright);
+  background-color: var(--color-gold-soft);
+  border-color: var(--color-gold-border);
 }
 
 .dash-trades__row {

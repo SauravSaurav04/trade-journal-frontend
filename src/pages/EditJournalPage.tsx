@@ -210,7 +210,6 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
   const isArchived = activeTrade?.accountArchived ?? false
   const isFormDisabled = isSaving || isArchived
   const isClosedTarget = formValues?.status === 'CLOSED'
-  const isClosingFromOpen = activeTrade?.status === 'OPEN' && isClosedTarget
   const canChangeStatus = activeTrade?.status === 'OPEN'
 
   const handleChange = <K extends keyof TradeEditFormValues>(
@@ -712,7 +711,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                       <div className="te-field-grid te-field-grid--2">
                         <div className="trades-field">
                           <label htmlFor={`${idPrefix}-entryPrice`} className="trades-field__label">
-                            Entry Price *
+                            Entry Price
                           </label>
                           <input
                             id={`${idPrefix}-entryPrice`}
@@ -722,6 +721,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                               fieldErrors.entryPrice ? ' trades-field__input--error' : ''
                             }`}
                             value={formValues.entryPrice}
+                            placeholder="Optional"
                             disabled={isFormDisabled}
                             aria-invalid={fieldErrors.entryPrice ? true : undefined}
                             onChange={(event) => handleChange('entryPrice', event.target.value)}
@@ -735,7 +735,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
 
                         <div className="trades-field">
                           <label htmlFor={`${idPrefix}-exitPrice`} className="trades-field__label">
-                            Exit Price {isClosedTarget ? '*' : ''}
+                            Exit Price
                           </label>
                           <input
                             id={`${idPrefix}-exitPrice`}
@@ -745,7 +745,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                               fieldErrors.exitPrice ? ' trades-field__input--error' : ''
                             }`}
                             value={formValues.exitPrice}
-                            placeholder={isClosedTarget ? 'Required to close' : 'Unavailable for OPEN'}
+                            placeholder={isClosedTarget ? 'Optional' : 'Unavailable for OPEN'}
                             disabled={isFormDisabled || !isClosedTarget}
                             aria-invalid={fieldErrors.exitPrice ? true : undefined}
                             onChange={(event) => handleChange('exitPrice', event.target.value)}
@@ -844,7 +844,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                     <div className="te-field-grid te-field-grid--4">
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-fees`} className="trades-field__label">
-                          Fees ({activeTrade.currency}) *
+                          Fees ({activeTrade.currency})
                         </label>
                         <input
                           id={`${idPrefix}-fees`}
@@ -854,6 +854,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                             fieldErrors.fees ? ' trades-field__input--error' : ''
                           }`}
                           value={formValues.fees}
+                          placeholder="Optional"
                           disabled={isFormDisabled}
                           aria-invalid={fieldErrors.fees ? true : undefined}
                           onChange={(event) => handleChange('fees', event.target.value)}
@@ -867,7 +868,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
 
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-swapFee`} className="trades-field__label">
-                          Swap Fee ({activeTrade.currency}) *
+                          Swap Fee ({activeTrade.currency})
                         </label>
                         <input
                           id={`${idPrefix}-swapFee`}
@@ -877,6 +878,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                             fieldErrors.swapFee ? ' trades-field__input--error' : ''
                           }`}
                           value={formValues.swapFee}
+                          placeholder="Optional"
                           disabled={isFormDisabled}
                           aria-invalid={fieldErrors.swapFee ? true : undefined}
                           onChange={(event) => handleChange('swapFee', event.target.value)}
@@ -893,7 +895,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
 
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-openedAt`} className="trades-field__label">
-                          Opened At (local time) *
+                          Opened At (local time)
                         </label>
                         <input
                           id={`${idPrefix}-openedAt`}
@@ -915,7 +917,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
 
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-closedAt`} className="trades-field__label">
-                          Closed At (local time) {isClosedTarget ? '*' : ''}
+                          Closed At (local time)
                         </label>
                         <input
                           id={`${idPrefix}-closedAt`}
@@ -950,7 +952,6 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-grossPnl`} className="trades-field__label">
                           Gross P&amp;L ({activeTrade.currency})
-                          {isClosedTarget && !isClosingFromOpen ? ' *' : ''}
                         </label>
                         <input
                           id={`${idPrefix}-grossPnl`}
@@ -960,13 +961,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                             fieldErrors.grossPnl ? ' trades-field__input--error' : ''
                           }`}
                           value={formValues.grossPnl}
-                          placeholder={
-                            !isClosedTarget
-                              ? 'Unavailable for OPEN'
-                              : isClosingFromOpen
-                                ? 'Optional (auto-calculated)'
-                                : '0.00'
-                          }
+                          placeholder={!isClosedTarget ? 'Unavailable for OPEN' : 'Optional'}
                           disabled={isFormDisabled || !isClosedTarget}
                           aria-invalid={fieldErrors.grossPnl ? true : undefined}
                           onChange={(event) => handleChange('grossPnl', event.target.value)}
@@ -981,7 +976,6 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                       <div className="trades-field">
                         <label htmlFor={`${idPrefix}-netPnl`} className="trades-field__label">
                           Net P&amp;L ({activeTrade.currency})
-                          {isClosedTarget && !isClosingFromOpen ? ' *' : ''}
                         </label>
                         <input
                           id={`${idPrefix}-netPnl`}
@@ -991,13 +985,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                             fieldErrors.netPnl ? ' trades-field__input--error' : ''
                           }`}
                           value={formValues.netPnl}
-                          placeholder={
-                            !isClosedTarget
-                              ? 'Unavailable for OPEN'
-                              : isClosingFromOpen
-                                ? 'Optional (auto-calculated)'
-                                : '0.00'
-                          }
+                          placeholder={!isClosedTarget ? 'Unavailable for OPEN' : 'Optional'}
                           disabled={isFormDisabled || !isClosedTarget}
                           aria-invalid={fieldErrors.netPnl ? true : undefined}
                           onChange={(event) => handleChange('netPnl', event.target.value)}
@@ -1021,13 +1009,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
                             fieldErrors.rMultiple ? ' trades-field__input--error' : ''
                           }`}
                           value={formValues.rMultiple}
-                          placeholder={
-                            !isClosedTarget
-                              ? 'Unavailable for OPEN'
-                              : isClosingFromOpen
-                                ? 'Optional (auto-calculated)'
-                                : 'Optional'
-                          }
+                          placeholder={!isClosedTarget ? 'Unavailable for OPEN' : 'Optional'}
                           disabled={isFormDisabled || !isClosedTarget}
                           aria-invalid={fieldErrors.rMultiple ? true : undefined}
                           onChange={(event) => handleChange('rMultiple', event.target.value)}
@@ -1042,9 +1024,7 @@ export const EditJournalPage: React.FC<EditJournalPageProps> = ({
 
                     <p className="te-recalc-note">
                       {isClosedTarget
-                        ? isClosingFromOpen
-                          ? 'Leave blank when closing to auto-calculate initial values, or enter manual Gross P&L, Net P&L, and R Multiple (up to 4 decimals).'
-                          : 'Manually entered Gross P&L, Net P&L, and R Multiple values are saved verbatim (up to 4 decimals) and are not overwritten when editing other fields.'
+                        ? 'Gross P&L, Net P&L, and R Multiple are optional manual values (up to 4 decimals). They are never automatically calculated or overwritten.'
                         : 'Available when status is CLOSED. OPEN trades keep Gross P&L, Net P&L, and R Multiple empty.'}
                     </p>
                   </section>

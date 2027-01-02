@@ -93,6 +93,10 @@ export function calculatePlannedRiskReward(
 
 /**
  * Computes exact Fees & Swap total (fees + swapFee) preserving negative swap credits.
+ * Approved V4 rule:
+ * - Both null -> null (renders '—').
+ * - One null, one provided -> returns the provided value.
+ * - Both provided -> returns their sum.
  */
 export function sumFeesAndSwap(
   fees: string | null | undefined,
@@ -101,8 +105,14 @@ export function sumFeesAndSwap(
   const scale = 4
   const parsedFees = parseScaledBigInt(fees, scale)
   const parsedSwap = parseScaledBigInt(swapFee, scale)
-  if (parsedFees === null || parsedSwap === null) {
+  if (parsedFees === null && parsedSwap === null) {
     return null
+  }
+  if (parsedFees === null) {
+    return formatScaledBigInt(parsedSwap!, scale)
+  }
+  if (parsedSwap === null) {
+    return formatScaledBigInt(parsedFees, scale)
   }
   return formatScaledBigInt(parsedFees + parsedSwap, scale)
 }

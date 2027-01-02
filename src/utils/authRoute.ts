@@ -14,6 +14,7 @@ export const ROUTE_PATHS: Record<StaticAuthRoute, string> = {
   signup: '/signup',
   dashboard: '/dashboard',
   trades: '/trades',
+  'add-trade': '/add-trade',
   journal: '/journal',
 }
 
@@ -35,6 +36,7 @@ export function isProtectedRoute(route: AuthRoute): boolean {
   return (
     route === 'dashboard' ||
     route === 'trades' ||
+    route === 'add-trade' ||
     route === 'trade-details' ||
     route === 'trade-edit' ||
     route === 'journal' ||
@@ -88,6 +90,9 @@ export function resolveRouteMatch(pathname: string): RouteMatch {
   }
   if (normalized === ROUTE_PATHS.trades) {
     return { route: 'trades', tradeId: null }
+  }
+  if (normalized === ROUTE_PATHS['add-trade']) {
+    return { route: 'add-trade', tradeId: null }
   }
   if (normalized.startsWith('/trades/')) {
     const rest = normalized.slice('/trades/'.length)

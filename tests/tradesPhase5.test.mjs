@@ -278,11 +278,9 @@ describe('Phase 5 edit form validation & PATCH payload builder', () => {
       const openForm = validation.createTradeEditFormValues(openTrade)
       assert.deepEqual(validation.validateTradeEditForm(openForm, openTrade), {})
 
-      // Closing OPEN trade without exitPrice / closedAt fails validation
-      const invalidClose = { ...openForm, status: 'CLOSED', exitPrice: '', closedAtLocal: '' }
-      const closeErrors = validation.validateTradeEditForm(invalidClose, openTrade)
-      assert.ok(closeErrors.exitPrice)
-      assert.ok(closeErrors.closedAt)
+      // V4: Closing OPEN trade without exitPrice / closedAt is valid (independently optional)
+      const validMinimalClose = { ...openForm, status: 'CLOSED', exitPrice: '', closedAtLocal: '' }
+      assert.deepEqual(validation.validateTradeEditForm(validMinimalClose, openTrade), {})
 
       // Valid OPEN -> CLOSED transition with negative swap fee credit
       const validClose = {
@@ -343,6 +341,7 @@ describe('Phase 5 edit form validation & PATCH payload builder', () => {
         stopLoss: null,
         plannedRisk: null,
         swapFee: '0.35',
+        netPnl: '4.78',
         notes: 'Revised execution note',
       })
       assert.equal('tradeNumber' in payload, false)
@@ -416,7 +415,8 @@ describe('Phase 5 TradeDetailModal, TradeEditModal, Table & Toolbar rendering', 
       )
       assert.ok(openHtml.includes('CLOSED (Close Trade)'))
       assert.ok(openHtml.includes('Save Changes'))
-      assert.ok(openHtml.includes('recalculated automatically by the server'))
+      assert.ok(openHtml.includes('never'))
+      assert.ok(openHtml.includes('automatically calculated or overwritten on save.'))
 
       const closedHtml = renderToStaticMarkup(
         React.createElement(TradeEditModal, {
